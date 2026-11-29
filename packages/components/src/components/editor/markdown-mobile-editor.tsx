@@ -316,8 +316,10 @@ export function MarkdownMobileEditor({
     );
 
   return (
-    <LexicalExtensionComposer extension={extension} contentEditable={null}>
-      <EditorImagesContext.Provider value={images ?? null}>
+    // Outside the composer: it renders node decorators, such as images, beside its
+    // children, so a provider among the children never reaches them.
+    <EditorImagesContext.Provider value={images ?? null}>
+      <LexicalExtensionComposer extension={extension} contentEditable={null}>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
           <div className="relative mx-auto flex min-h-full w-full max-w-3xl flex-col px-5 pt-5">
             <EditorContextMenuPlugin>
@@ -352,7 +354,7 @@ export function MarkdownMobileEditor({
           open={isOutlineOpen}
           onOpenChange={onOutlineOpenChange}
         />
-      </EditorImagesContext.Provider>
-    </LexicalExtensionComposer>
+      </LexicalExtensionComposer>
+    </EditorImagesContext.Provider>
   );
 }

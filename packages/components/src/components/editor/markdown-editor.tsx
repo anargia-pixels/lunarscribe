@@ -156,8 +156,10 @@ export function MarkdownEditor({
     });
 
   return (
-    <LexicalExtensionComposer extension={extension} contentEditable={null}>
-      <EditorImagesContext.Provider value={images ?? null}>
+    // Outside the composer: it renders node decorators, such as images, beside its
+    // children, so a provider among the children never reaches them.
+    <EditorImagesContext.Provider value={images ?? null}>
+      <LexicalExtensionComposer extension={extension} contentEditable={null}>
         {showToolbar && <ToolbarPlugin />}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           <FindPlugin />
@@ -204,7 +206,7 @@ export function MarkdownEditor({
         <MarkdownShortcutPlugin />
         <OnChangePlugin ignoreSelectionChange onChange={handleChange} />
         {onOutlineChange && <HeadingOutlinePlugin onChange={onOutlineChange} />}
-      </EditorImagesContext.Provider>
-    </LexicalExtensionComposer>
+      </LexicalExtensionComposer>
+    </EditorImagesContext.Provider>
   );
 }

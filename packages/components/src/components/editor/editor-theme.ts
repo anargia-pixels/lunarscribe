@@ -81,6 +81,6 @@ export const editorTheme: EditorThemeClasses = {
     strikethrough: "line-through",
     underline: "underline underline-offset-4",
     underlineStrikethrough: "underline line-through underline-offset-4",
-    code: "rounded bg-muted px-1 py-0.5 font-code text-sm",
+    code: "rounded bg-muted px-1 py-0.5 font-code text-sm leading-none",
   },
 };

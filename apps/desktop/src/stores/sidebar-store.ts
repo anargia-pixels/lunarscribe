@@ -44,7 +44,7 @@ export const useSidebarStore = create<SidebarStore>()(
       open: true,
       width: SIDEBAR_DEFAULT_WIDTH,
       openFolders: [],
-      outlineOpen: true,
+      outlineOpen: false,
       outlineWidth: SIDEBAR_DEFAULT_WIDTH,
       outline: null,
       setOpen: (open) => set({ open }),

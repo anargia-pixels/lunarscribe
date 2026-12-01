@@ -9,6 +9,7 @@ import { queueExternalFiles, registerExternalFiles } from "./external-files";
 import { registerImageScheme } from "./images";
 import { registerPdfExport } from "./pdf-export";
 import { registerUpdates } from "./updates";
+import { loadWindowState, trackWindowState } from "./window-state";
 
 const hasInstanceLock = app.requestSingleInstanceLock();
 
@@ -66,9 +67,10 @@ app.commandLine.appendSwitch("enable-features", "NetworkServiceInProcess2");
 
 /** Opens the editor window and loads the renderer from Vite in dev or disk in production. */
 function createWindow() {
+  const windowState = loadWindowState();
+
   const window = new BrowserWindow({
-    width: 1100,
-    height: 760,
+    ...windowState.options,
     minWidth: 640,
     minHeight: 420,
     show: false,
@@ -80,13 +82,21 @@ function createWindow() {
     },
   });
 
+  trackWindowState(window);
+
   const showWindow = () => {
     window.off("ready-to-show", showWindow);
     window.webContents.off("did-finish-load", showWindow);
 
-    if (!window.isDestroyed()) {
-      window.show();
+    if (window.isDestroyed()) {
+      return;
     }
+
+    if (windowState.maximized) {
+      window.maximize();
+    }
+
+    window.show();
   };
 
   window.once("ready-to-show", showWindow);

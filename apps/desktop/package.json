@@ -1,6 +1,6 @@
 {
   "name": "desktop",
-  "version": "0.13.47",
+  "version": "0.13.48",
   "description": "Lunarscribe Markdown writing app",
   "desktopName": "lunarscribe.desktop",
   "private": true,

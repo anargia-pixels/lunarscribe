@@ -43,10 +43,13 @@ import { MARKDOWN_TRANSFORMERS } from "./plugins/markdown-transformers";
 import { MathPlugin } from "./plugins/math-plugin";
 import { MermaidPlugin } from "./plugins/mermaid-plugin";
 import { TableCellMenuPlugin } from "./plugins/table-cell-menu-plugin";
+import type { EditorSpelling } from "./spelling";
 import { ToolbarPlugin } from "./toolbar-plugin";
 import { useEditable } from "./use-editable";
 
 export type { EditorImages, ImageSource } from "./plugins/image-context";
+
+export type { EditorSpelling } from "./spelling";
 
 /** The frontmatter panel, read-only while the editor is in view only. */
 function FrontmatterPlugin(props: ComponentProps<typeof FrontmatterPanel>) {
@@ -77,6 +80,7 @@ export function MarkdownEditor({
   onChange,
   showToolbar = true,
   spellCheck = true,
+  spelling,
   onOutlineChange,
   readScrollTop,
   onScrollTopSave,
@@ -87,6 +91,8 @@ export function MarkdownEditor({
   showToolbar?: boolean;
   /** Whether misspelled words get the browser's squiggly underline. */
   spellCheck?: boolean;
+  /** Offers corrections for misspelled words in the right-click menu while `spellCheck` is on. */
+  spelling?: EditorSpelling;
   onOutlineChange?: (outline: Outline | null) => void;
   /** Read when the editor mounts, after any previous editor saved its position. */
   readScrollTop?: () => number | undefined;
@@ -172,7 +178,9 @@ export function MarkdownEditor({
                 entries={entries}
                 onChange={handleFrontmatterChange}
               />
-              <EditorContextMenuPlugin>
+              <EditorContextMenuPlugin
+                spelling={spellCheck ? spelling : undefined}
+              >
                 <RichTextPlugin
                   contentEditable={
                     <ContentEditable

@@ -1,4 +1,5 @@
 import {
+  BookCheckIcon,
   ClipboardPasteIcon,
   Copy01Icon,
   HighlighterIcon,
@@ -48,6 +49,12 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { $getSelectedLink, $removeLink } from "../link-form";
 import {
+  type EditorSpelling,
+  findMisspelling,
+  type Misspelling,
+  replaceMisspelling,
+} from "../spelling";
+import {
   BLOCK_TYPES,
   INSERTS,
   TEXT_FORMATS,
@@ -94,15 +101,23 @@ async function paste(editor: LexicalEditor, plainText: boolean) {
 }
 
 /**
- * The editor's right-click menu, modeled on Obsidian's: links, then format,
+ * The editor's right-click menu, modeled on Obsidian's: spelling corrections when
+ * `spelling` is given and a misspelled word is clicked, then links, format,
  * paragraph, insert and table submenus, then history and clipboard actions.
  */
-export function EditorContextMenuPlugin({ children }: { children: ReactNode }) {
+export function EditorContextMenuPlugin({
+  spelling,
+  children,
+}: {
+  spelling?: EditorSpelling;
+  children: ReactNode;
+}) {
   const [editor] = useLexicalComposerContext();
   const { activeFormats, canUndo, canRedo } = useToolbarState(editor);
   const isEditable = useEditable(editor);
   const [isViewOnly, setViewOnly] = useViewOnly(editor);
   const [cellKey, setCellKey] = useState<NodeKey | null>(null);
+  const [misspelling, setMisspelling] = useState<Misspelling | null>(null);
 
   const [selection, setSelection] = useState<SelectionState>({
     isLink: false,
@@ -169,7 +184,14 @@ export function EditorContextMenuPlugin({ children }: { children: ReactNode }) {
       <ContextMenuTrigger
         // A grid stretches the content editable to full height. Do not use flex: in Chrome, a click outside a flex parent can focus the editor.
         className="relative grid flex-1 grid-cols-1"
-        onContextMenu={(event) => setCellKey(getCellKey(editor, event.target))}
+        onContextMenu={(event) => {
+          setCellKey(getCellKey(editor, event.target));
+          setMisspelling(
+            spelling
+              ? findMisspelling(editor, spelling, event.clientX, event.clientY)
+              : null,
+          );
+        }}
         onTouchStart={(event) => {
           // Long presses keep native text selection outside tables.
           if (getCellKey(editor, event.target) === null) {
@@ -185,6 +207,33 @@ export function EditorContextMenuPlugin({ children }: { children: ReactNode }) {
           keepFocusRef.current ? false : (editor.getRootElement() ?? false)
         }
       >
+        {spelling && misspelling && (
+          <>
+            {misspelling.suggestions.length === 0 && (
+              <ContextMenuItem disabled>No suggestions</ContextMenuItem>
+            )}
+            {misspelling.suggestions.slice(0, 5).map((suggestion) => (
+              <ContextMenuItem
+                key={suggestion}
+                disabled={!isEditable}
+                onClick={() =>
+                  withFocus(() =>
+                    replaceMisspelling(editor, misspelling, suggestion),
+                  )
+                }
+              >
+                {suggestion}
+              </ContextMenuItem>
+            ))}
+            <ContextMenuItem
+              onClick={() => spelling.addToDictionary(misspelling.word)}
+            >
+              <HugeiconsIcon icon={BookCheckIcon} strokeWidth={2} />
+              Add to dictionary
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+          </>
+        )}
         <ContextMenuItem
           disabled={!isEditable}
           onClick={() =>

@@ -10,9 +10,9 @@ export const editorTheme: EditorThemeClasses = {
   quote:
     "editor-quote mb-3 border-l-3 border-primary bg-muted text-muted-foreground italic",
   heading: {
-    h1: "mb-4 text-3xl font-bold tracking-tight text-heading-1",
-    h2: "mb-3 text-2xl font-semibold tracking-tight text-heading-2",
-    h3: "mb-3 text-xl font-semibold text-heading-3",
+    h1: "mb-4 text-3xl font-bold tracking-tight text-heading-1 underline underline-offset-8",
+    h2: "mb-3 text-2xl font-semibold tracking-tight text-heading-2 underline underline-offset-8",
+    h3: "mb-3 text-xl font-semibold text-heading-3 underline underline-offset-8",
     h4: "mb-2 text-lg font-semibold",
     h5: "mb-2 font-semibold",
     h6: "mb-2 text-sm font-semibold",

@@ -1,3 +1,4 @@
+import type { EditorSpelling } from "@lunarscribe/components/editor/markdown-editor";
 import type { FileExtension } from "@lunarscribe/utils/file-kinds";
 import type { FileSearchMatch } from "@lunarscribe/utils/file-search";
 import type { SavedEntries } from "@lunarscribe/utils/saved-paths";
@@ -43,6 +44,8 @@ export type LunarscribeApi = {
   resolveImage: (note: ImageNote, target: string) => Promise<ResolvedImage>;
   /** Copies images next to `note` without overwriting; returns their embed targets. */
   saveImages: (note: ImageNote, uploads: ImageUpload[]) => Promise<string[]>;
+  /** The system spell checker: corrections and the custom dictionary. */
+  spelling: EditorSpelling;
   /** Scales the window, where 1 is 100%. */
   setZoomFactor: (factor: number) => void;
   /** Versions and folders for the About pane. */

@@ -257,6 +257,7 @@ export default function Page() {
             onChange={(markdown) => setContent(buffer.id, markdown)}
             showToolbar={showEditorToolbar}
             spellCheck={spellCheck}
+            spelling={window.lunarscribe.spelling}
             onOutlineChange={setOutline}
             readScrollTop={() =>
               scrollKey === null

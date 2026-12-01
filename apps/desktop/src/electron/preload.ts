@@ -67,6 +67,14 @@ const api: LunarscribeApi = {
     ipcRenderer.invoke("images:resolve", note, target),
   saveImages: (note: ImageNote, uploads: ImageUpload[]): Promise<string[]> =>
     ipcRenderer.invoke("images:save", note, uploads),
+  spelling: {
+    suggest: (word: string) =>
+      webFrame.isWordMisspelled(word)
+        ? webFrame.getWordSuggestions(word)
+        : null,
+    addToDictionary: (word: string) =>
+      ipcRenderer.send("spelling:add-word", word),
+  },
   setZoomFactor: (factor: number) => webFrame.setZoomFactor(factor),
   getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke("app:info"),
   checkForUpdate: (): Promise<UpdateCheck> =>

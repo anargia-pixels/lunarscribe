@@ -23,6 +23,7 @@ type SidebarStore = {
   setOpen: (open: boolean) => void;
   setWidth: (width: number) => void;
   setFolderOpen: (folder: string, open: boolean) => void;
+  collapseFolders: () => void;
 };
 
 /** Sidebar visibility, width and expanded folders, remembered across launches. */
@@ -40,6 +41,7 @@ export const useSidebarStore = create<SidebarStore>()(
             ? [...new Set([...state.openFolders, folder])]
             : state.openFolders.filter((candidate) => candidate !== folder),
         })),
+      collapseFolders: () => set({ openFolders: [] }),
     }),
     {
       name: "lunarscribe-sidebar",

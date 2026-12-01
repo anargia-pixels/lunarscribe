@@ -28,6 +28,7 @@ type SidebarStore = {
   setOpen: (open: boolean) => void;
   setWidth: (width: number) => void;
   setFolderOpen: (folder: string, open: boolean) => void;
+  collapseFolders: () => void;
   setOutlineOpen: (outlineOpen: boolean) => void;
   setOutlineWidth: (outlineWidth: number) => void;
   toggleOutline: () => void;
@@ -55,6 +56,7 @@ export const useSidebarStore = create<SidebarStore>()(
             ? [...new Set([...state.openFolders, folder])]
             : state.openFolders.filter((candidate) => candidate !== folder),
         })),
+      collapseFolders: () => set({ openFolders: [] }),
       setOutlineOpen: (outlineOpen) => set({ outlineOpen }),
       setOutlineWidth: (outlineWidth) =>
         set({ outlineWidth: clampWidth(outlineWidth) }),

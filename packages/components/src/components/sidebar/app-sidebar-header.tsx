@@ -4,6 +4,7 @@ import {
   FolderAddIcon,
   FolderOpenIcon,
   Loading03Icon,
+  MinusSignSquareIcon,
   BrushIcon,
   RotateRight01Icon,
   Search01Icon,
@@ -74,7 +75,8 @@ function UpdateButton({ update }: { update: SidebarUpdate }) {
 /**
  * The Lunarscribe logo above the sidebar's action buttons. The settings button is a dialog
  * trigger, so `renderSettings` wraps it in the app's settings window. Open file shows only
- * when `onOpenFile` is given, and the update button when `update` is given. Hovering the
+ * when `onOpenFile` is given, collapse folders when `onCollapseFolders` is given, and the
+ * update button when `update` is given. Hovering the
  * logo shows `version` when it is given.
  */
 export function AppSidebarHeader({
@@ -84,6 +86,7 @@ export function AppSidebarHeader({
   onOpenFile,
   onNewDrawing,
   onNewFolder,
+  onCollapseFolders,
   renderSettings,
   onSearch,
   onToggleTheme,
@@ -95,6 +98,7 @@ export function AppSidebarHeader({
   onOpenFile?: () => void;
   onNewDrawing: () => void;
   onNewFolder: () => void;
+  onCollapseFolders?: () => void;
   renderSettings: (trigger: ReactNode) => ReactNode;
   onSearch: () => void;
   onToggleTheme: (origin: ThemeRevealOrigin) => void;
@@ -187,6 +191,18 @@ export function AppSidebarHeader({
                   <HugeiconsIcon icon={Settings01Icon} strokeWidth={2} />
                 </DialogTrigger>
               </Hint>,
+            )}
+            {onCollapseFolders && (
+              <Hint label="Collapse folders" side="bottom">
+                <Button
+                  variant="fluid"
+                  size="icon-sm"
+                  aria-label="Collapse folders"
+                  onClick={onCollapseFolders}
+                >
+                  <HugeiconsIcon icon={MinusSignSquareIcon} strokeWidth={2} />
+                </Button>
+              </Hint>
             )}
             <DarkModeToggle
               modKeyLabel={modKeyLabel}

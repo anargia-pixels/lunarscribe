@@ -95,6 +95,7 @@ export function AppSidebar() {
 
   const openFolders = useSidebarStore((state) => state.openFolders);
   const setFolderOpen = useSidebarStore((state) => state.setFolderOpen);
+  const collapseFolders = useSidebarStore((state) => state.collapseFolders);
   const sidebarWidth = useSidebarStore((state) => state.width);
   const setSidebarWidth = useSidebarStore((state) => state.setWidth);
   const { toggleTheme } = useTheme();
@@ -402,6 +403,7 @@ export function AppSidebar() {
           onNewNote={() => createIn("markdown", "")}
           onNewDrawing={() => createIn("drawing", "")}
           onNewFolder={() => setDialog({ kind: "new-folder", parent: "" })}
+          onCollapseFolders={collapseFolders}
           renderSettings={(trigger) => (
             <SettingsDialog
               appearancePane={<AppearancePane />}

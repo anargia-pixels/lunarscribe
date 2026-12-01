@@ -145,6 +145,10 @@ function createWindow() {
   // The guard above also cancels the renderer's own location.reload(), so it asks here.
   window.webContents.ipc.on("app:reload", () => window.webContents.reload());
 
+  window.webContents.ipc.on("spelling:add-word", (_event, word: string) =>
+    window.webContents.session.addWordToSpellCheckerDictionary(word),
+  );
+
   const devServerUrl = process.env["ELECTRON_RENDERER_URL"];
 
   if (!app.isPackaged && devServerUrl) {

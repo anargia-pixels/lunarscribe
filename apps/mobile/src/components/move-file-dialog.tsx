@@ -76,7 +76,7 @@ export function MoveFileDialog({
           </ScrollView>
           {error && <FieldError isInvalid>{error}</FieldError>}
           <View className="flex-row justify-end">
-            <PressableButton variant="ghost" size="sm" onPress={onClose}>
+            <PressableButton variant="ghost" onPress={onClose}>
               Cancel
             </PressableButton>
           </View>

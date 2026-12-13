@@ -106,7 +106,7 @@ function getConnectMessage(stage: ConnectStage, provider: CloudSyncProvider) {
   };
 }
 
-/** Settings screen: the Appearances and Syncing sections, each a grouped list. */
+/** Settings screen: the Appearance and Syncing sections, each a grouped list. */
 export default function SettingsScreen() {
   const router = useRouter();
   const foreground = useThemeColor("foreground");
@@ -206,14 +206,10 @@ export default function SettingsScreen() {
       <ScrollView contentContainerClassName="gap-6 p-4">
         <View className="gap-2">
           <SectionHeader
-            title="Appearances"
+            title="Appearance"
             action={
               (lightColorTheme !== null || darkColorTheme !== null) && (
-                <PressableButton
-                  variant="ghost"
-                  size="sm"
-                  onPress={resetColorThemes}
-                >
+                <PressableButton variant="ghost" onPress={resetColorThemes}>
                   Reset to defaults
                 </PressableButton>
               )

@@ -91,7 +91,6 @@ export function AboutPane() {
         >
           <Button
             variant="outline"
-            size="sm"
             disabled={isBusy || status === "ready"}
             onClick={() => void check(true)}
           >
@@ -104,7 +103,6 @@ export function AboutPane() {
           </Button>
           {(status === "available" || status === "downloading") && (
             <Button
-              size="sm"
               disabled={status === "downloading"}
               onClick={() => void install()}
             >
@@ -117,7 +115,7 @@ export function AboutPane() {
             </Button>
           )}
           {status === "ready" && (
-            <Button size="sm" onClick={() => window.lunarscribe.restartApp()}>
+            <Button onClick={() => window.lunarscribe.restartApp()}>
               <HugeiconsIcon icon={RotateRight01Icon} strokeWidth={2} />
               Restart to update
             </Button>

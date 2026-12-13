@@ -251,7 +251,6 @@ function T3SkinsPanel({
                   <ItemActions>
                     <Button
                       variant={isInstalled ? "outline" : "default"}
-                      size="sm"
                       disabled={busyKey !== null}
                       onClick={() =>
                         void run(skin.slug, async () => [
@@ -338,7 +337,6 @@ function VsCodePanel({
                     <ItemActions>
                       <Button
                         variant={isInstalled ? "outline" : "default"}
-                        size="sm"
                         disabled={busyKey !== null}
                         onClick={() =>
                           void run(key, () => loadOpenVsxColorThemes(extension))

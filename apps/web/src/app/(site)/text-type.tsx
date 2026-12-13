@@ -9,6 +9,10 @@ import { useEffect, useRef, useState } from "react";
 /** Seconds per cursor fade. */
 const CURSOR_BLINK_SECONDS = 0.5;
 
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 /** Types `text` one character at a time over `durationMs`, behind a blinking cursor. */
 export function TextType({
   text,
@@ -21,6 +25,10 @@ export function TextType({
   const cursorRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
+    if (prefersReducedMotion()) {
+      return;
+    }
+
     const tween = gsap.fromTo(
       cursorRef.current,
       { opacity: 1 },
@@ -43,9 +51,12 @@ export function TextType({
       return;
     }
 
+    // Reduced motion shows the whole sentence at once, behind a steady cursor.
+    const isInstant = prefersReducedMotion();
+
     const timeout = setTimeout(
-      () => setTypedLength((length) => length + 1),
-      durationMs / text.length,
+      () => setTypedLength((length) => (isInstant ? text.length : length + 1)),
+      isInstant ? 0 : durationMs / text.length,
     );
 
     return () => clearTimeout(timeout);

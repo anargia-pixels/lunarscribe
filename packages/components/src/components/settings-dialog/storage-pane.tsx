@@ -103,7 +103,6 @@ export function StoragePane({
             </span>
             <Button
               variant="outline"
-              size="sm"
               aria-label={`Clear ${store.label}`}
               onClick={() => setTarget({ kind: "store", store })}
             >
@@ -119,7 +118,6 @@ export function StoragePane({
         >
           <Button
             variant="destructive"
-            size="sm"
             onClick={() => setTarget({ kind: "all" })}
           >
             <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />

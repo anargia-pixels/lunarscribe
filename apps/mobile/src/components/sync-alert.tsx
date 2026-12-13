@@ -24,7 +24,7 @@ export function SyncAlert() {
           >{`${name}: ${reason}`}</Alert.Description>
         ))}
       </Alert.Content>
-      <PressableButton variant="ghost" size="sm" onPress={clearNotice}>
+      <PressableButton variant="ghost" onPress={clearNotice}>
         Dismiss
       </PressableButton>
     </Alert>

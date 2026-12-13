@@ -213,7 +213,6 @@ export function SyncingPane() {
             <>
               {status.isSignInRequired && (
                 <Button
-                  size="sm"
                   disabled={isDisabled}
                   onClick={() => {
                     void connect();
@@ -224,7 +223,6 @@ export function SyncingPane() {
               )}
               <Button
                 variant="outline"
-                size="sm"
                 disabled={isDisabled}
                 onClick={() => {
                   void disconnect();
@@ -233,7 +231,6 @@ export function SyncingPane() {
                 Disconnect
               </Button>
               <Button
-                size="sm"
                 disabled={isDisabled}
                 onClick={() => {
                   void sync();
@@ -246,12 +243,11 @@ export function SyncingPane() {
           ) : (
             <>
               {connectStage === "signing-in" && (
-                <Button variant="outline" size="sm" onClick={cancelSyncSignIn}>
+                <Button variant="outline" onClick={cancelSyncSignIn}>
                   Cancel sign-in
                 </Button>
               )}
               <Button
-                size="sm"
                 disabled={isDisabled}
                 onClick={() => {
                   void connect();

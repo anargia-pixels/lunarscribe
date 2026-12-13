@@ -99,9 +99,6 @@ function SignInCard({
         </p>
         {children}
       </main>
-      <footer className="text-muted-foreground mt-5 text-center text-xs">
-        You can stop syncing anytime in Lunarscribe settings.
-      </footer>
     </div>
   );
 }

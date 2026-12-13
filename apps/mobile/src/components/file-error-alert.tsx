@@ -19,7 +19,7 @@ export function FileErrorAlert() {
         <Alert.Title>File error</Alert.Title>
         <Alert.Description>{fileError}</Alert.Description>
       </Alert.Content>
-      <PressableButton variant="ghost" size="sm" onPress={clearFileError}>
+      <PressableButton variant="ghost" onPress={clearFileError}>
         Dismiss
       </PressableButton>
     </Alert>

@@ -56,11 +56,10 @@ export function RenameFileDialog({
               <FieldError>{error}</FieldError>
             </TextField>
             <View className="flex-row justify-end gap-3">
-              <PressableButton variant="ghost" size="sm" onPress={onClose}>
+              <PressableButton variant="ghost" onPress={onClose}>
                 Cancel
               </PressableButton>
               <PressableButton
-                size="sm"
                 isDisabled={isRenaming}
                 onPress={() => void submit()}
               >

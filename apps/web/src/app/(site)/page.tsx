@@ -1,4 +1,4 @@
-import { ArrowRight02Icon, Download01Icon } from "@hugeicons/core-free-icons";
+import { Download01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@lunarscribe/components/ui/button";
 import { cn } from "@lunarscribe/utils/cn";
@@ -32,7 +32,8 @@ const SHOWCASE = [
         <Link to={EXTERNAL_LINKS.lexical}>Lexical</Link> powered markdown editor
       </>
     ),
-    description: "Local first OSS alternative to Obsidian.",
+    description:
+      "Markdown shortcuts format as you type, and the right-click menu holds every format and insert.",
     image: "/landing/context-menu.webp",
     alt: "The editor context menu with the Paragraph submenu open",
   },
@@ -52,7 +53,7 @@ const SHOWCASE = [
   {
     title: "Zen mode",
     description:
-      "Hide the toolbar and the sidebar, and it's just you and the page. Every format and insert is still a right-click away.",
+      "Hide the toolbar and the sidebar. Every format and insert stays in the right-click menu.",
     image: "/landing/zen.webp",
     alt: "The markdown editor with the toolbar hidden and the sidebar collapsed",
   },
@@ -96,9 +97,9 @@ const SHOWCASE = [
     alt: "A file's action menu with Export as PDF and Export as DOCX",
   },
   {
-    title: "Make it yours",
+    title: "Themes and fonts",
     description:
-      "A warm paper light theme and Catppuccin Mocha dark theme, color themes for each, and separate fonts for the interface, writing and code. More to come.",
+      "A warm paper light theme and Catppuccin Mocha dark theme, color themes for each, and separate fonts for the interface, writing and code.",
     image: "/landing/editor-light.webp",
     alt: "The markdown editor in the light theme",
   },
@@ -157,8 +158,8 @@ function LandingPage() {
             </h1>
             <p className="text-muted-foreground max-w-2xl text-lg text-pretty">
               Lunarscribe is a local first, open source markdown editor. Write
-              with tables, math, links and Excalidraw drawings, and sync to
-              where you want.
+              with tables, math, links and Excalidraw drawings, and sync with
+              Google Drive, Dropbox or GitHub.
             </p>
             <div className="flex flex-wrap justify-center gap-3">
               <Button
@@ -167,11 +168,6 @@ function LandingPage() {
                 render={<Link to="/app" />}
               >
                 Open web app
-                <HugeiconsIcon
-                  icon={ArrowRight02Icon}
-                  strokeWidth={2}
-                  data-icon="inline-end"
-                />
               </Button>
               <Button
                 size="lg"

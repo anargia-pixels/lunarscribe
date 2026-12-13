@@ -188,13 +188,11 @@ export function LinkForm({
       </datalist>
       <div className="flex justify-end gap-1">
         {draft.isLink && (
-          <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
+          <Button type="button" variant="ghost" onClick={onRemove}>
             Remove
           </Button>
         )}
-        <Button type="submit" size="sm">
-          {draft.isLink ? "Update" : "Add link"}
-        </Button>
+        <Button type="submit">{draft.isLink ? "Update" : "Add link"}</Button>
       </div>
     </form>
   );

@@ -76,11 +76,10 @@ function ColorThemeSettings() {
   return (
     <SettingsGroup
       title="Color theme"
-      description="A color theme restyles every color in the app. Light and dark each pick their own."
+      description="Light and dark each keep their own color theme."
       action={
         <Button
           variant="ghost"
-          size="sm"
           disabled={lightColorTheme === null && darkColorTheme === null}
           onClick={resetColorThemes}
         >
@@ -109,11 +108,7 @@ function ColorThemeSettings() {
         title="Imported color themes"
         description="Add T3 skins and VS Code themes from their galleries or from a file."
       >
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setIsImportOpen(true)}
-        >
+        <Button variant="outline" onClick={() => setIsImportOpen(true)}>
           <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
           Import
         </Button>
@@ -162,22 +157,14 @@ function EditorSettings() {
 
   return (
     <SettingsGroup title="Editor">
-      <SettingsRow
-        title="Spacing"
-        description="How much room the text you write gets between lines."
-        htmlFor="editor-spacing"
-      >
+      <SettingsRow title="Line spacing" htmlFor="editor-spacing">
         <EditorSpacingSelect
           id="editor-spacing"
           spacing={bufferSpacing}
           onSpacingChange={setBufferSpacing}
         />
       </SettingsRow>
-      <SettingsRow
-        title="Spell check"
-        description="Underline misspelled words with a squiggly line."
-        htmlFor="spell-check"
-      >
+      <SettingsRow title="Spell check" htmlFor="spell-check">
         <Switch
           id="spell-check"
           checked={spellCheck}
@@ -186,7 +173,7 @@ function EditorSettings() {
       </SettingsRow>
       <SettingsRow
         title="Highlighter"
-        description="The color ==text== highlights are painted with."
+        description="The color of ==text== highlights."
       >
         <HighlightColorPicker
           value={highlightColor}
@@ -195,7 +182,7 @@ function EditorSettings() {
       </SettingsRow>
       <SettingsRow
         title="Show toolbar"
-        description="Formatting buttons above the editor. The right-click menu keeps every action."
+        description="The right-click menu has every toolbar action."
         htmlFor="show-editor-toolbar"
       >
         <Switch

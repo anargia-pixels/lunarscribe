@@ -49,12 +49,11 @@ export function DeleteFolderDialog({
           </Dialog.Description>
           {error && <FieldError isInvalid>{error}</FieldError>}
           <View className="mt-5 flex-row justify-end gap-3">
-            <PressableButton variant="ghost" size="sm" onPress={onClose}>
+            <PressableButton variant="ghost" onPress={onClose}>
               Cancel
             </PressableButton>
             <PressableButton
               variant="danger"
-              size="sm"
               isDisabled={isDeleting}
               onPress={() => void confirm()}
             >

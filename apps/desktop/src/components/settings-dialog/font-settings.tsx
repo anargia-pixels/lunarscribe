@@ -142,7 +142,6 @@ export function FontSettings() {
         status === "error" && (
           <Button
             variant="ghost"
-            size="sm"
             onClick={() => {
               setStatus("loading");
               setAttempt((previous) => previous + 1);

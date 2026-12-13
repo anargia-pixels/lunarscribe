@@ -192,7 +192,7 @@ export default function EditorPage() {
         <Alert variant="destructive">
           <AlertDescription className="whitespace-pre-wrap">
             {fileError}
-            <Button variant="ghost" size="sm" onClick={clearFileError}>
+            <Button variant="ghost" onClick={clearFileError}>
               Dismiss
             </Button>
           </AlertDescription>

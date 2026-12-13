@@ -315,7 +315,6 @@ export function FileSearchDialog({
                 {searchError && (
                   <Button
                     variant="ghost"
-                    size="sm"
                     onClick={() => setRevision((current) => current + 1)}
                   >
                     Retry

@@ -25,6 +25,7 @@ import type {
   FileTarget,
   WatchedFileChange,
 } from "@/lib/editor-files";
+import { rethrowWithoutIpcPrefix } from "@/lib/ipc-errors";
 import { useFileAccessStore } from "@/stores/file-access-store";
 import { createBufferFileWrites } from "@/stores/file-writes";
 
@@ -60,8 +61,22 @@ export type BufferStore = {
   fileError: string | null;
   clearFileError: () => void;
   applySyncedFiles: (changes: SyncedFileChange[]) => string[];
-  /** Loads markdown another program wrote; returns false when pending edits were kept instead. */
-  applyWatchedFile: (change: WatchedFileChange) => boolean;
+  /**
+   * Loads markdown another program wrote. When the buffer has pending edits, it keeps
+   * them, holds its saves and returns its id, so the user can pick a version.
+   */
+  applyWatchedFile: (change: WatchedFileChange) => string | null;
+  /**
+   * Settles a change `applyWatchedFile` held buffer `id` for: "file" loads `content`
+   * and drops the edits; "buffer" keeps the edits and saves them over the file.
+   */
+  resolveWatchedFile: (
+    id: string,
+    content: string,
+    keep: "file" | "buffer",
+  ) => void;
+  /** Lets buffer `id` save again after its question closed without a choice. */
+  releaseWatchedFile: (id: string) => void;
   renameBuffer: (id: string, title: string) => void;
   setContent: (id: string, content: string) => void;
   saveActiveBuffer: () => Promise<string>;
@@ -77,13 +92,14 @@ export type BufferStore = {
     fileNames: string[],
     folder?: string,
   ) => void;
-  deleteFile: (name: string) => Promise<void>;
+  /** Moves a saved file to the trash, or deletes it for good when `permanent`. */
+  deleteFile: (name: string, permanent?: boolean) => Promise<void>;
   /** Moves a saved file into `folder`, after writing pending edits. */
   moveFile: (name: string, folder: string) => Promise<void>;
   /** Renames a folder and repoints open buffers inside it; returns its new path. */
   renameFolder: (path: string, name: string) => Promise<string>;
-  /** Deletes a folder with everything inside and closes buffers it held. */
-  deleteFolder: (path: string) => Promise<void>;
+  /** Trashes a folder with everything inside, or deletes it for good when `permanent`, and closes buffers it held. */
+  deleteFolder: (path: string, permanent?: boolean) => Promise<void>;
   renameFile: (target: FileTarget, title: string) => Promise<void>;
   removeExternalFile: (
     target: Extract<FileTarget, { kind: "external" }>,
@@ -259,6 +275,15 @@ function findFileBuffer(target: FileTarget) {
   );
 }
 
+/** The open buffer behind a watched file, if any. */
+function findWatchedBuffer(buffers: TextBuffer[], change: WatchedFileChange) {
+  return buffers.find((buffer) =>
+    change.kind === "saved"
+      ? buffer.fileName === change.name
+      : buffer.externalPath === change.path,
+  );
+}
+
 const FILE_OPERATION_POLICIES = {
   renameSaved: { save: "keep", close: false },
   renameExternal: { save: "flush", close: false },
@@ -417,19 +442,18 @@ export const useBufferStore = create<BufferStore>()(
       },
 
       applyWatchedFile: (change) => {
-        const buffer = get().buffers.find((candidate) =>
-          change.kind === "saved"
-            ? candidate.fileName === change.name
-            : candidate.externalPath === change.path,
-        );
+        const buffer = findWatchedBuffer(get().buffers, change);
 
         // Lunarscribe's own saves come back through the watcher too.
         if (!buffer || change.content === buffer.savedContent) {
-          return true;
+          return null;
         }
 
         if (buffer.content !== buffer.savedContent) {
-          return false;
+          // Saving now would overwrite or fail against the new file; the user picks a version first.
+          bufferFileWrites.holdSaves(buffer.id);
+
+          return buffer.id;
         }
 
         bufferFileWrites.discardSaveTimer(buffer.id);
@@ -446,7 +470,38 @@ export const useBufferStore = create<BufferStore>()(
           ),
         }));
 
-        return true;
+        return null;
+      },
+
+      releaseWatchedFile: (id) => bufferFileWrites.releaseSaves(id),
+
+      resolveWatchedFile: (id, content, keep) => {
+        bufferFileWrites.releaseSaves(id);
+
+        if (!get().buffers.some((buffer) => buffer.id === id)) {
+          return;
+        }
+
+        bufferFileWrites.discardSaveTimer(id);
+        set((state) => ({
+          buffers: state.buffers.map((candidate) =>
+            candidate.id === id
+              ? {
+                  ...candidate,
+                  // The file's text becomes the saved base, so the next save replaces it.
+                  savedContent: content,
+                  ...(keep === "file" && {
+                    content,
+                    syncRevision: candidate.syncRevision + 1,
+                  }),
+                }
+              : candidate,
+          ),
+        }));
+
+        if (keep === "buffer") {
+          bufferFileWrites.scheduleSave(id);
+        }
       },
 
       renameBuffer: (id, rawTitle) => {
@@ -615,12 +670,14 @@ export const useBufferStore = create<BufferStore>()(
       },
 
       // Delete discards pending edits only after deletion; Remove flushes them before closing.
-      deleteFile: (name) =>
+      deleteFile: (name, permanent = false) =>
         applyFileOperation(
           { kind: "saved", name },
           FILE_OPERATION_POLICIES.delete,
           async (buffer) => {
-            await window.lunarscribe.deleteFile(buffer?.fileName ?? name);
+            await window.lunarscribe
+              .deleteFile(buffer?.fileName ?? name, permanent)
+              .catch(rethrowWithoutIpcPrefix);
             useFileAccessStore
               .getState()
               .forgetScrollTops([
@@ -722,7 +779,7 @@ export const useBufferStore = create<BufferStore>()(
           return renamed;
         }),
 
-      deleteFolder: (path) =>
+      deleteFolder: (path, permanent = false) =>
         queueOperation(`folder:${path}`, async () => {
           await bufferRestored;
 
@@ -732,7 +789,9 @@ export const useBufferStore = create<BufferStore>()(
             bufferFileWrites.discardSaveTimer(buffer.id);
           }
 
-          await window.lunarscribe.deleteFolder(path);
+          await window.lunarscribe
+            .deleteFolder(path, permanent)
+            .catch(rethrowWithoutIpcPrefix);
           useFileAccessStore
             .getState()
             .forgetScrollTops(

@@ -1,3 +1,4 @@
+import { savedColorTheme } from "@lunarscribe/components/themes/color-themes";
 import { Appearance } from "react-native";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -29,6 +30,17 @@ export const useAppearanceStore = create<AppearanceStore>()(
       resetColorThemes: () =>
         set({ lightColorTheme: null, darkColorTheme: null }),
     }),
-    { name: "lunarscribe-appearance", storage: fileStorage },
+    {
+      name: "lunarscribe-appearance",
+      storage: fileStorage,
+      // A dark theme saved before its palette became the default reads as the default.
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          state.setDarkColorTheme(
+            savedColorTheme(state.darkColorTheme, "dark"),
+          );
+        }
+      },
+    },
   ),
 );

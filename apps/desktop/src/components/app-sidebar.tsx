@@ -24,7 +24,14 @@ import {
   useSidebar,
 } from "@lunarscribe/components/ui/sidebar";
 import { toast } from "@lunarscribe/components/ui/toast";
-import { isTextFile, stemOf } from "@lunarscribe/utils/file-kinds";
+import {
+  BUFFER_EXTENSIONS,
+  getFileExtension,
+  isTextFile,
+  stemOf,
+  toBufferTitle,
+  toFileStem,
+} from "@lunarscribe/utils/file-kinds";
 import { isImageFileName } from "@lunarscribe/utils/images";
 import { formatTimeAgo } from "@lunarscribe/utils/relative-time";
 import {
@@ -33,6 +40,7 @@ import {
   buildSavedTree,
   folderOf,
   isInFolder,
+  joinSavedPath,
 } from "@lunarscribe/utils/saved-paths";
 import type {
   SavedEntries,
@@ -58,7 +66,7 @@ import type { FileTarget } from "@/lib/editor-files";
 import { fileKey } from "@/lib/editor-files";
 import { exportDocx } from "@/lib/export-docx";
 import { exportPdf } from "@/lib/export-pdf";
-import { QUICK_SWITCH_IDS, toKeybind } from "@/lib/keybinds";
+import { QUICK_SWITCH_IDS, toKeybind, YIELD_TO_DRAWING } from "@/lib/keybinds";
 import { useActiveBuffer, useBufferStore } from "@/stores/buffer-store";
 import { useFileAccessStore } from "@/stores/file-access-store";
 import { useSidebarStore } from "@/stores/sidebar-store";
@@ -70,6 +78,20 @@ type FileDialogState =
   | { kind: "new-folder"; parent: string }
   | { kind: "rename-folder"; path: string }
   | { kind: "delete-folder"; path: string };
+
+/**
+ * The saved name a rename of `name` to `title` asks for. Notes and drawings take a
+ * snake_case title; images keep the title as typed. The extension stays the same.
+ */
+function renamedFileName(name: string, title: string) {
+  const extension = isImageFileName(name)
+    ? name.slice(name.lastIndexOf("."))
+    : (getFileExtension(name) ?? name.slice(name.lastIndexOf(".")));
+
+  const stem = toFileStem(isImageFileName(name) ? title : toBufferTitle(title));
+
+  return joinSavedPath(folderOf(name), `${stem}${extension}`);
+}
 
 /** Saved files in sidebar order, leaving out those inside collapsed folders. */
 function visibleSavedFiles(
@@ -102,6 +124,8 @@ export function AppSidebar() {
   const [nowMs, setNowMs] = useState(Date.now);
   const accessedAt = useFileAccessStore((state) => state.accessedAt);
 
+  const hasSync = useSyncStore((state) => state.provider !== null);
+
   const canForceSync = useSyncStore(
     (state) =>
       state.provider !== null && !state.isBusy && !state.isSignInRequired,
@@ -111,6 +135,7 @@ export function AppSidebar() {
   const createBuffer = useBufferStore((state) => state.createBuffer);
   const deleteFile = useBufferStore((state) => state.deleteFile);
   const renameFile = useBufferStore((state) => state.renameFile);
+  const renameBuffer = useBufferStore((state) => state.renameBuffer);
   const moveFile = useBufferStore((state) => state.moveFile);
   const renameFolder = useBufferStore((state) => state.renameFolder);
   const deleteFolder = useBufferStore((state) => state.deleteFolder);
@@ -125,6 +150,9 @@ export function AppSidebar() {
   const setFolderOpen = useSidebarStore((state) => state.setFolderOpen);
   const collapseFolders = useSidebarStore((state) => state.collapseFolders);
   const sidebarWidth = useSidebarStore((state) => state.width);
+
+  const isRenamingActive = useSidebarStore((state) => state.isRenamingActive);
+  const setRenamingActive = useSidebarStore((state) => state.setRenamingActive);
   const setSidebarWidth = useSidebarStore((state) => state.setWidth);
   const { toggleTheme } = useTheme();
   const { toggleSidebar } = useSidebar();
@@ -152,6 +180,20 @@ export function AppSidebar() {
       name: file.name,
     }))
     .sort((first, second) => first.name.localeCompare(second.name));
+
+  // The file the title bar names; null while the active buffer has no file yet.
+  const activeTarget: FileTarget | null =
+    viewedImage !== null
+      ? { kind: "saved", name: viewedImage }
+      : activeBuffer?.externalPath
+        ? (externalTargets.find(
+            (target) =>
+              target.kind === "external" &&
+              target.path === activeBuffer.externalPath,
+          ) ?? null)
+        : activeBuffer?.fileName
+          ? { kind: "saved", name: activeBuffer.fileName }
+          : null;
 
   const folderTargets: FileMoveTarget[] = [
     { folder: "", label: "Lunarscribe" },
@@ -189,8 +231,10 @@ export function AppSidebar() {
 
   useHotkey(appHotkeys["file.search"], () => setIsSearchOpen(true));
   useHotkey(appHotkeys["view.sidebar"], toggleSidebar);
-  useHotkey(appHotkeys["view.theme"], () =>
-    toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 2 }),
+  useHotkey(
+    appHotkeys["view.theme"],
+    () => toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 2 }),
+    YIELD_TO_DRAWING,
   );
   useHotkeys(
     quickSwitches.map(({ id, target }) => ({
@@ -378,6 +422,28 @@ export function AppSidebar() {
     }
   }
 
+  /** The file name a rename saves as, and whether another saved file has it. */
+  function checkRename(target: FileTarget, title: string) {
+    if (target.kind !== "saved") {
+      return null;
+    }
+
+    const fileName = renamedFileName(target.name, title);
+
+    // Main keeps a name only when it is exactly the old one. macOS file names ignore
+    // case, so there a case-only change, or a folder of that name, takes it too.
+    const isSame = (first: string, second: string) =>
+      window.lunarscribe.platform === "darwin"
+        ? first.toLowerCase() === second.toLowerCase()
+        : first === second;
+
+    const isTaken =
+      fileName !== target.name &&
+      [...files, ...entries.folders].some((name) => isSame(name, fileName));
+
+    return { fileName: baseNameOf(fileName), isTaken };
+  }
+
   function renderFileItem(target: FileTarget) {
     const key = fileKey(target);
     const accessedMs = accessedAt[key];
@@ -401,8 +467,9 @@ export function AppSidebar() {
           : target.path === activeBuffer?.externalPath;
 
     // Force sync replaces text through open buffers, so images sync with Sync now.
+    // Without a sync provider, the menu leaves the force sync items out.
     const canSyncAlone =
-      target.kind === "saved" && !isImageFileName(target.name);
+      hasSync && target.kind === "saved" && !isImageFileName(target.name);
 
     return (
       <SidebarFileItem
@@ -527,64 +594,91 @@ export function AppSidebar() {
             </SidebarSavedFilesDropZone>
           </SidebarFileList>
         </SidebarContent>
-        {dialog?.kind === "rename" && (
-          <RenameFileDialog
-            key={fileKey(dialog.target)}
-            name={dialog.target.name}
-            initialTitle={stemOf(dialog.target.name)}
-            onClose={() => setDialog(null)}
-            onRename={(title) => renameFile(dialog.target, title)}
-          />
-        )}
-        {dialog?.kind === "new-folder" && (
-          <FolderNameDialog
-            key={`new:${dialog.parent}`}
-            title="New folder"
-            description={
-              dialog.parent
-                ? `Create a folder inside “${baseNameOf(dialog.parent)}”.`
-                : "Create a folder in lunarscribe."
-            }
-            confirmLabel="Create"
-            onClose={() => setDialog(null)}
-            onConfirm={(name) => createFolder(dialog.parent, name)}
-          />
-        )}
-        {dialog?.kind === "rename-folder" && (
-          <FolderNameDialog
-            key={`rename:${dialog.path}`}
-            title="Rename folder"
-            description={`Choose a new name for “${baseNameOf(dialog.path)}”.`}
-            confirmLabel="Rename"
-            initialName={baseNameOf(dialog.path)}
-            onClose={() => setDialog(null)}
-            onConfirm={(name) => renameFolderTo(dialog.path, name)}
-          />
-        )}
-        {dialog?.kind === "delete-folder" && (
-          <DeleteFolderDialog
-            key={dialog.path}
-            name={baseNameOf(dialog.path)}
-            fileCount={
-              files.filter((name) => isInFolder(name, dialog.path)).length
-            }
-            onClose={() => setDialog(null)}
-            onDelete={() => deleteFolder(dialog.path)}
-          />
-        )}
-        {dialog?.kind === "delete" && (
-          <DeleteFileDialog
-            key={fileKey(dialog.target)}
-            name={dialog.target.name}
-            onClose={() => setDialog(null)}
-            onDelete={() => deleteFile(dialog.target.name)}
-          />
-        )}
         <SidebarResizeRail
           width={sidebarWidth}
           onWidthChange={setSidebarWidth}
         />
       </Sidebar>
+      {/* Outside <Sidebar>, whose narrow-window sheet unmounts its children while closed. */}
+      {dialog?.kind === "rename" && (
+        <RenameFileDialog
+          key={fileKey(dialog.target)}
+          name={dialog.target.name}
+          initialTitle={stemOf(dialog.target.name)}
+          onClose={() => setDialog(null)}
+          onRename={(title) => renameFile(dialog.target, title)}
+          check={(title) => checkRename(dialog.target, title)}
+        />
+      )}
+      {isRenamingActive &&
+        (activeTarget ? (
+          <RenameFileDialog
+            key={fileKey(activeTarget)}
+            name={baseNameOf(activeTarget.name)}
+            initialTitle={stemOf(activeTarget.name)}
+            onClose={() => setRenamingActive(false)}
+            onRename={(title) => renameFile(activeTarget, title)}
+            check={(title) => checkRename(activeTarget, title)}
+          />
+        ) : (
+          activeBuffer && (
+            <RenameFileDialog
+              key={activeBuffer.id}
+              name={`${activeBuffer.title}${BUFFER_EXTENSIONS[activeBuffer.kind]}`}
+              initialTitle={activeBuffer.title}
+              onClose={() => setRenamingActive(false)}
+              onRename={async (title) => renameBuffer(activeBuffer.id, title)}
+            />
+          )
+        ))}
+      {dialog?.kind === "new-folder" && (
+        <FolderNameDialog
+          key={`new:${dialog.parent}`}
+          title="New folder"
+          description={
+            dialog.parent
+              ? `Create a folder inside “${baseNameOf(dialog.parent)}”.`
+              : "Create a folder in lunarscribe."
+          }
+          confirmLabel="Create"
+          onClose={() => setDialog(null)}
+          onConfirm={(name) => createFolder(dialog.parent, name)}
+        />
+      )}
+      {dialog?.kind === "rename-folder" && (
+        <FolderNameDialog
+          key={`rename:${dialog.path}`}
+          title="Rename folder"
+          description={`Choose a new name for “${baseNameOf(dialog.path)}”.`}
+          confirmLabel="Rename"
+          initialName={baseNameOf(dialog.path)}
+          onClose={() => setDialog(null)}
+          onConfirm={(name) => renameFolderTo(dialog.path, name)}
+        />
+      )}
+      {dialog?.kind === "delete-folder" && (
+        <DeleteFolderDialog
+          key={dialog.path}
+          name={baseNameOf(dialog.path)}
+          fileCount={
+            files.filter((name) => isInFolder(name, dialog.path)).length
+          }
+          onClose={() => setDialog(null)}
+          onDelete={() => deleteFolder(dialog.path)}
+          onDeletePermanently={() => deleteFolder(dialog.path, true)}
+          toTrash
+        />
+      )}
+      {dialog?.kind === "delete" && (
+        <DeleteFileDialog
+          key={fileKey(dialog.target)}
+          name={dialog.target.name}
+          onClose={() => setDialog(null)}
+          onDelete={() => deleteFile(dialog.target.name)}
+          onDeletePermanently={() => deleteFile(dialog.target.name, true)}
+          toTrash
+        />
+      )}
       <FileSearchDialog
         open={isSearchOpen}
         onOpenChange={setIsSearchOpen}

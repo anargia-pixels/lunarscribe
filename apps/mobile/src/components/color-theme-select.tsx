@@ -54,7 +54,12 @@ export function ColorThemeSelect({
   colorTheme: string | null;
   onColorThemeChange: (colorTheme: string | null) => void;
 }) {
-  const selected = findColorTheme(colorTheme);
+  const found = findColorTheme(colorTheme);
+  const selected = found?.[theme] === undefined ? undefined : found;
+
+  const builtIn = COLOR_THEMES.filter(
+    (candidate) => candidate[theme] !== undefined,
+  );
 
   const value = selected
     ? { value: selected.id, label: selected.label }
@@ -78,7 +83,9 @@ export function ColorThemeSelect({
             <ListGroup.ItemTitle>{LABELS[theme]}</ListGroup.ItemTitle>
             <ListGroup.ItemDescription>{value.label}</ListGroup.ItemDescription>
           </ListGroup.ItemContent>
-          {selected && <ColorThemeSwatches palette={selected[theme]} />}
+          {selected?.[theme] && (
+            <ColorThemeSwatches palette={selected[theme]} />
+          )}
           <ListGroup.ItemSuffix />
         </PressableListItem>
       </Select.Trigger>
@@ -95,14 +102,16 @@ export function ColorThemeSelect({
           <Select.ListLabel>{LABELS[theme]}</Select.ListLabel>
           <BottomSheetScrollView>
             <Select.Item {...DEFAULT_COLOR_THEME} />
-            {COLOR_THEMES.map((colorTheme) => (
+            {builtIn.map((colorTheme) => (
               <Select.Item
                 key={colorTheme.id}
                 value={colorTheme.id}
                 label={colorTheme.label}
               >
                 <View className="flex-1 flex-row items-center gap-3">
-                  <ColorThemeSwatches palette={colorTheme[theme]} />
+                  {colorTheme[theme] && (
+                    <ColorThemeSwatches palette={colorTheme[theme]} />
+                  )}
                   <Select.ItemLabel />
                 </View>
                 <Select.ItemIndicator />

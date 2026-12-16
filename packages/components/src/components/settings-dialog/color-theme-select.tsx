@@ -72,6 +72,10 @@ export function ColorThemeSelect({
     (candidate) => candidate[theme] !== undefined,
   );
 
+  const builtIn = COLOR_THEMES.filter(
+    (candidate) => candidate[theme] !== undefined,
+  );
+
   const selected = resolveColorTheme(colorTheme, imported);
 
   const value =
@@ -80,7 +84,7 @@ export function ColorThemeSelect({
   const items = {
     [DEFAULT_COLOR_THEME]: "Default",
     ...Object.fromEntries(
-      [...COLOR_THEMES, ...imported].map((candidate) => [
+      [...builtIn, ...imported].map((candidate) => [
         candidate.id,
         candidate.label,
       ]),
@@ -118,9 +122,11 @@ export function ColorThemeSelect({
         )}
         <SelectGroup>
           <SelectLabel>Built in</SelectLabel>
-          {COLOR_THEMES.map((candidate) => (
+          {builtIn.map((candidate) => (
             <SelectItem key={candidate.id} value={candidate.id}>
-              <ColorThemeSwatches palette={candidate[theme]} />
+              {candidate[theme] && (
+                <ColorThemeSwatches palette={candidate[theme]} />
+              )}
               <span>{candidate.label}</span>
             </SelectItem>
           ))}

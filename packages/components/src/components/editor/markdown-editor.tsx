@@ -37,7 +37,7 @@ import {
 } from "./plugins/image-context";
 import { ImagePlugin } from "./plugins/image-plugin";
 import { LinkEditorPlugin } from "./plugins/link-editor-plugin";
-import { LinkOpenPlugin } from "./plugins/link-open-plugin";
+import { LinkOpenPlugin, type OpenFileLink } from "./plugins/link-open-plugin";
 import { MarkdownShortcutPlugin } from "./plugins/markdown-shortcut-plugin";
 import { MARKDOWN_TRANSFORMERS } from "./plugins/markdown-transformers";
 import { MathPlugin } from "./plugins/math-plugin";
@@ -50,6 +50,8 @@ import { useEditable } from "./use-editable";
 export type { EditorImages, ImageSource } from "./plugins/image-context";
 
 export type { EditorSpelling } from "./spelling";
+
+export type { FileLink, OpenFileLink } from "./plugins/link-open-plugin";
 
 /** The frontmatter panel, read-only while the editor is in view only. */
 function FrontmatterPlugin(props: ComponentProps<typeof FrontmatterPanel>) {
@@ -74,6 +76,8 @@ function FrontmatterPlugin(props: ComponentProps<typeof FrontmatterPanel>) {
  * `readScrollTop` gives the scroll position to restore on mount, and `onScrollTopSave`
  * receives the position on unmount, so a remounted buffer opens where it was left. `images` resolves
  * embedded image files and saves dropped or pasted ones; pass a stable object.
+ * `onOpenFileLink` opens the file a relative link points to, and `readInitialSection`
+ * names the heading to jump to on mount, such as the `#section` of that link.
  */
 export function MarkdownEditor({
   markdown,
@@ -85,6 +89,8 @@ export function MarkdownEditor({
   readScrollTop,
   onScrollTopSave,
   images,
+  onOpenFileLink,
+  readInitialSection,
 }: {
   markdown: string;
   onChange: (markdown: string) => void;
@@ -98,6 +104,8 @@ export function MarkdownEditor({
   readScrollTop?: () => number | undefined;
   onScrollTopSave?: (scrollTop: number) => void;
   images?: EditorImages;
+  onOpenFileLink?: OpenFileLink;
+  readInitialSection?: () => string | null;
 }) {
   const [extension] = useState(() => createMarkdownExtension(markdown));
   const [parsed] = useState(() => parseFrontmatter(markdown));
@@ -201,7 +209,10 @@ export function MarkdownEditor({
                 <CaretPlugin />
                 <HeadingCollapsePlugin />
                 <LinkEditorPlugin />
-                <LinkOpenPlugin />
+                <LinkOpenPlugin
+                  onOpenFileLink={onOpenFileLink}
+                  readInitialSection={readInitialSection}
+                />
                 <TableCellMenuPlugin />
               </EditorContextMenuPlugin>
             </div>

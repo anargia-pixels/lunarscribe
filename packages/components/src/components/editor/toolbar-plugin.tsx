@@ -354,13 +354,16 @@ export function TextFormatMenu({
   );
 }
 
-/** The block types and insertions as a menu. */
-export function InsertMenu(props: ToolbarMenuProps) {
+/** The block types and insertions as a menu, or only the given actions. */
+export function InsertMenu({
+  actions = INSERTIONS,
+  ...props
+}: ToolbarMenuProps & { actions?: ToolbarAction[] }) {
   const [editor] = useLexicalComposerContext();
 
   return (
     <ToolbarMenu label="Insert" icon={PlusSignIcon} {...props}>
-      {INSERTIONS.map(({ label, icon: Icon, apply }) => (
+      {actions.map(({ label, icon: Icon, apply }) => (
         <DropdownMenuItem key={label} onClick={() => apply(editor)}>
           <HugeiconsIcon icon={Icon} strokeWidth={2} />
           {label}
@@ -427,6 +430,31 @@ function LinkButton({ disabled }: { disabled: boolean }) {
   );
 }
 
+/** One block type or insertion as an icon button with a hover hint. */
+function ToolbarActionButton({
+  action: { label, icon: Icon, apply },
+  disabled,
+}: {
+  action: ToolbarAction;
+  disabled: boolean;
+}) {
+  const [editor] = useLexicalComposerContext();
+
+  return (
+    <Hint label={label}>
+      <Button
+        variant="fluid"
+        size="icon-sm"
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => apply(editor)}
+      >
+        <HugeiconsIcon icon={Icon} strokeWidth={2} />
+      </Button>
+    </Hint>
+  );
+}
+
 function ToolbarSeparator() {
   return (
     <Separator
@@ -457,8 +485,8 @@ function ViewOnlyToggle() {
 /**
  * Formatting toolbar: view only and history, then inline marks, and block types with
  * insertions. View only and history stay outside the scrolling row, so they are always
- * visible. As the toolbar narrows, the insertions and then the inline marks fold into
- * menus.
+ * visible. As the toolbar narrows, the inserted blocks, then the block types, and then
+ * the inline marks fold into menus. The widths are the measured row widths at each step.
  */
 export function ToolbarPlugin() {
   const modifier = IS_APPLE ? "⌘" : "Ctrl";
@@ -504,7 +532,7 @@ export function ToolbarPlugin() {
         <div className="editor-scrollbar min-w-0 overflow-x-auto">
           <div className="relative flex w-max items-center gap-1 py-1.5 pr-3 pl-1">
             <FluidHighlight rows="button" className="bg-muted rounded-lg" />
-            <div className="hidden @2xl:contents">
+            <div className="hidden @min-[488px]:contents">
               {TEXT_FORMATS.map(({ format, label, icon: Icon, shortcut }) => (
                 <Hint
                   key={format}
@@ -533,35 +561,50 @@ export function ToolbarPlugin() {
                 <Button
                   variant="fluid"
                   size="sm"
-                  className="@2xl:hidden"
+                  className="@min-[488px]:hidden"
                   disabled={!isEditable}
                 />
               }
             />
             <LinkButton disabled={!isEditable} />
             <ToolbarSeparator />
-            <div className="hidden @3xl:contents">
-              {INSERTIONS.map(({ label, icon: Icon, apply }) => (
-                <Hint key={label} label={label}>
-                  <Button
-                    variant="fluid"
-                    size="icon-sm"
-                    aria-label={label}
-                    disabled={!isEditable}
-                    onClick={() => apply(editor)}
-                  >
-                    <HugeiconsIcon icon={Icon} strokeWidth={2} />
-                  </Button>
-                </Hint>
+            <div className="hidden @min-[840px]:contents">
+              {BLOCK_TYPES.map((action) => (
+                <ToolbarActionButton
+                  key={action.label}
+                  action={action}
+                  disabled={!isEditable}
+                />
               ))}
             </div>
+            <div className="hidden @min-[910px]:contents">
+              {INSERTS.map((action) => (
+                <ToolbarActionButton
+                  key={action.label}
+                  action={action}
+                  disabled={!isEditable}
+                />
+              ))}
+            </div>
+            <InsertMenu
+              hasHint
+              actions={INSERTS}
+              button={
+                <Button
+                  variant="fluid"
+                  size="sm"
+                  className="hidden @min-[840px]:inline-flex @min-[910px]:hidden"
+                  disabled={!isEditable}
+                />
+              }
+            />
             <InsertMenu
               hasHint
               button={
                 <Button
                   variant="fluid"
                   size="sm"
-                  className="@3xl:hidden"
+                  className="@min-[840px]:hidden"
                   disabled={!isEditable}
                 />
               }

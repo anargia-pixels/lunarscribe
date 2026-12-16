@@ -95,13 +95,14 @@ export type LunarscribeApi = {
   renameImage: (name: string, title: string) => Promise<string>;
   /** Moves a saved file into `folder` (`""` for the top level); returns its new name. */
   moveFile: (name: string, folder: string) => Promise<string>;
-  deleteFile: (name: string) => Promise<void>;
+  /** Moves a saved file to the system trash, or deletes it for good when `permanent`. */
+  deleteFile: (name: string, permanent?: boolean) => Promise<void>;
   /** Creates a folder named `name` inside `parent`; returns its path. */
   createFolder: (parent: string, name: string) => Promise<string>;
   /** Renames a folder in place; returns its new path. */
   renameFolder: (path: string, name: string) => Promise<string>;
-  /** Deletes a folder and everything inside it. */
-  deleteFolder: (path: string) => Promise<void>;
+  /** Moves a folder and everything inside it to the system trash, or deletes it for good when `permanent`. */
+  deleteFolder: (path: string, permanent?: boolean) => Promise<void>;
   onFilesChanged: (listener: (entries: SavedEntries) => void) => () => void;
   /** Replaces the files the file watcher follows. */
   watchFiles: (files: WatchedFile[]) => void;

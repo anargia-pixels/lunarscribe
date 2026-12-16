@@ -1,4 +1,6 @@
 import {
+  ArrowUpRight01Icon,
+  Copy01Icon,
   Download01Icon,
   RefreshIcon,
   RotateRight01Icon,
@@ -12,6 +14,7 @@ import {
 } from "@lunarscribe/components/settings-dialog/settings-pane";
 import { Button } from "@lunarscribe/components/ui/button";
 import { Spinner } from "@lunarscribe/components/ui/spinner";
+import { toast } from "@lunarscribe/components/ui/toast";
 import { useEffect, useState } from "react";
 
 import type { AppInfo } from "@/lib/updates";
@@ -30,6 +33,14 @@ const INFO_ROWS = [
   { key: "applicationFolder", label: "Application folder" },
   { key: "userDataFolder", label: "User data folder" },
 ] as const satisfies readonly { key: keyof AppInfo; label: string }[];
+
+/** Where users report problems; opens in the browser. */
+const REPORT_URL = "https://github.com/anargia-pixels/lunarscribe/issues/new";
+
+/** The system details as `Label: value` lines, for pasting into a report. */
+function formatInfo(info: AppInfo) {
+  return INFO_ROWS.map((row) => `${row.label}: ${info[row.key]}`).join("\n");
+}
 
 function getUpdateMessage(
   status: UpdateStatus,
@@ -125,6 +136,40 @@ export function AboutPane() {
       <SettingsGroup
         title="System"
         description="Details to include when you report a problem."
+        action={
+          <div className="flex shrink-0 gap-1">
+            <Button
+              variant="ghost"
+              disabled={info === null}
+              onClick={() => {
+                if (info) {
+                  void navigator.clipboard.writeText(formatInfo(info)).then(
+                    () =>
+                      toast.add({ type: "success", title: "Details copied" }),
+                    () =>
+                      toast.add({
+                        type: "error",
+                        title: "Unable to copy details",
+                        description:
+                          "The clipboard is not available. Try again.",
+                      }),
+                  );
+                }
+              }}
+            >
+              <HugeiconsIcon icon={Copy01Icon} strokeWidth={2} />
+              Copy details
+            </Button>
+            <Button
+              variant="ghost"
+              // Main opens new windows in the default browser.
+              onClick={() => window.open(REPORT_URL, "_blank")}
+            >
+              <HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={2} />
+              Report a problem
+            </Button>
+          </div>
+        }
       >
         <SettingsBlock>
           <dl className="flex flex-col gap-2 text-sm">

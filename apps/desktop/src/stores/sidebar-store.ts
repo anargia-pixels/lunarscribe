@@ -25,6 +25,8 @@ type SidebarStore = {
   outlineWidth: number;
   /** The markdown editor's headings; null while no markdown editor is shown. */
   outline: Outline | null;
+  /** The title bar asked to rename the active file; the sidebar shows the dialog. */
+  isRenamingActive: boolean;
   setOpen: (open: boolean) => void;
   setWidth: (width: number) => void;
   setFolderOpen: (folder: string, open: boolean) => void;
@@ -33,6 +35,7 @@ type SidebarStore = {
   setOutlineWidth: (outlineWidth: number) => void;
   toggleOutline: () => void;
   setOutline: (outline: Outline | null) => void;
+  setRenamingActive: (isRenamingActive: boolean) => void;
 };
 
 /**
@@ -48,6 +51,7 @@ export const useSidebarStore = create<SidebarStore>()(
       outlineOpen: false,
       outlineWidth: SIDEBAR_DEFAULT_WIDTH,
       outline: null,
+      isRenamingActive: false,
       setOpen: (open) => set({ open }),
       setWidth: (width) => set({ width: clampWidth(width) }),
       setFolderOpen: (folder, open) =>
@@ -63,10 +67,11 @@ export const useSidebarStore = create<SidebarStore>()(
       toggleOutline: () =>
         set((state) => ({ outlineOpen: !state.outlineOpen })),
       setOutline: (outline) => set({ outline }),
+      setRenamingActive: (isRenamingActive) => set({ isRenamingActive }),
     }),
     {
       name: "lunarscribe-sidebar",
-      // The outline belongs to the mounted editor, so it is never saved.
+      // The outline belongs to the mounted editor and a rename to this launch, so neither is saved.
       partialize: ({
         open,
         width,

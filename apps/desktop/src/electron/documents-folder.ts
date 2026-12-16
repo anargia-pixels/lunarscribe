@@ -34,6 +34,35 @@ function extensionOf(name: string) {
   );
 }
 
+/**
+ * Moves a file or folder to the system trash, so a delete can be undone there. A path
+ * that is already gone counts as deleted. When the trash fails, nothing is erased; the
+ * user can then ask for a permanent delete.
+ */
+async function moveToTrash(path: string) {
+  if (!existsSync(path)) {
+    return;
+  }
+
+  try {
+    await shell.trashItem(path);
+  } catch (error) {
+    const reason = error instanceof Error ? ` ${error.message}` : "";
+
+    throw new Error(
+      `Moving to the system trash failed, so nothing was deleted.${reason}`,
+      { cause: error },
+    );
+  }
+}
+
+/** Deletes a file or folder for good when asked, else moves it to the system trash. */
+function deletePath(path: string, permanent: boolean) {
+  return permanent
+    ? rm(path, { recursive: true, force: true })
+    : moveToTrash(path);
+}
+
 /** Saves buffers as `<folder>/<title><extension>` in Documents/lunarscribe and tells windows when it changes. */
 export function registerDocumentsFolder() {
   const queueFileOperation = createOperationQueue();
@@ -179,8 +208,8 @@ export function registerDocumentsFolder() {
       return renamed;
     }),
   );
-  ipcMain.handle("files:delete", (_event, name: string) =>
-    queueFileOperation(folder, () => rm(pathOf(name), { force: true })),
+  ipcMain.handle("files:delete", (_event, name: string, permanent: boolean) =>
+    queueFileOperation(folder, () => deletePath(pathOf(name), permanent)),
   );
   ipcMain.handle("folders:create", (_event, parent: string, input: string) =>
     queueFileOperation(folder, async () => {
@@ -210,10 +239,8 @@ export function registerDocumentsFolder() {
       return renamed;
     }),
   );
-  ipcMain.handle("folders:delete", (_event, path: string) =>
-    queueFileOperation(folder, () =>
-      rm(pathOf(path), { recursive: true, force: true }),
-    ),
+  ipcMain.handle("folders:delete", (_event, path: string, permanent: boolean) =>
+    queueFileOperation(folder, () => deletePath(pathOf(path), permanent)),
   );
 
   const notify = new Debouncer(

@@ -29,7 +29,7 @@ export const editorTheme: EditorThemeClasses = {
   link: "text-primary hover:underline underline-offset-4",
   hr: "my-4 border-0 border-t border-primary",
   hrSelected: "outline outline-ring",
-  code: "mb-3 block overflow-x-auto rounded-md border border-primary bg-muted p-3 font-code text-sm",
+  code: "mb-3 block overflow-x-auto rounded-md border border-border bg-muted p-3 font-code text-sm",
   codeHighlight: {
     atrule: "text-syntax-keyword",
     attr: "text-syntax-function",
@@ -68,7 +68,7 @@ export const editorTheme: EditorThemeClasses = {
   // `of-type` skips the <colgroup> Lexical puts before the rows.
   tableRow: "first-of-type:*:border-t-0 last-of-type:*:border-b-0",
   tableCell: "min-w-24 border-y border-border px-3 py-2 align-top",
-  tableCellHeader: "bg-popover font-semibold text-muted-foreground italic",
+  tableCellHeader: "bg-popover text-left font-semibold text-muted-foreground",
   tableCellSelected: "bg-accent",
   tableSelection: "selection:bg-transparent",
   tableScrollableWrapper: "editor-scrollbar w-full overflow-x-auto",

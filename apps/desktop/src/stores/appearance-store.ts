@@ -1,3 +1,4 @@
+import { savedColorTheme } from "@lunarscribe/components/themes/color-themes";
 import {
   DEFAULT_EDITOR_SPACING,
   type EditorSpacing,
@@ -99,6 +100,16 @@ export const useAppearanceStore = create<AppearanceStore>()(
       resetColorThemes: () =>
         set({ lightColorTheme: null, darkColorTheme: null }),
     }),
-    { name: "lunarscribe-appearance" },
+    {
+      name: "lunarscribe-appearance",
+      // A dark theme saved before its palette became the default reads as the default.
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          state.setDarkColorTheme(
+            savedColorTheme(state.darkColorTheme, "dark"),
+          );
+        }
+      },
+    },
   ),
 );

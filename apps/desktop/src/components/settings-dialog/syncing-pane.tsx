@@ -183,7 +183,7 @@ export function SyncingPane() {
           htmlFor="sync-provider"
           description={
             selected === "github"
-              ? "You need Git 2.38 or newer and the GitHub app for the terminal (gh), signed in with gh auth login. Lunarscribe saves your files in a private repository called lunarscribe-bak-files and creates it if needed. Disconnecting keeps your files."
+              ? "Lunarscribe saves your files in a private repository called lunarscribe-bak-files and creates it if needed. Disconnecting keeps your files."
               : `You will sign in to ${SYNC_PROVIDERS[selected]} in your browser. Lunarscribe saves your files in a folder called lunarscribe-bak-files. Your sign-in stays on this computer.`
           }
         >
@@ -209,6 +209,27 @@ export function SyncingPane() {
             </SelectContent>
           </Select>
         </SettingsRow>
+        {selected === "github" && status.provider === null && (
+          <SettingsBlock>
+            <div className="flex flex-col gap-2 text-sm">
+              <p className="font-medium">Before you connect</p>
+              <ol className="text-muted-foreground flex list-decimal flex-col gap-1 pl-5">
+                <li>Install Git 2.38 or newer.</li>
+                <li>
+                  Install the GitHub CLI,{" "}
+                  <code className="bg-muted font-code rounded px-1">gh</code>.
+                </li>
+                <li>
+                  Sign in with{" "}
+                  <code className="bg-muted font-code rounded px-1">
+                    gh auth login
+                  </code>{" "}
+                  in a terminal.
+                </li>
+              </ol>
+            </div>
+          </SettingsBlock>
+        )}
         <SettingsRow
           title={<span aria-live="polite">{getConnectionLabel(status)}</span>}
           description={<SyncStatusLine status={status} />}

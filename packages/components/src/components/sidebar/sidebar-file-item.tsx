@@ -20,6 +20,7 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
@@ -35,6 +36,7 @@ import {
 import { useRef } from "react";
 
 import { savedFileDragProps } from "./saved-file-drag";
+import { handleRowKeys } from "./sidebar-file-list";
 
 import "./sidebar-file-item.css";
 
@@ -109,6 +111,8 @@ export function SidebarFileItem({
 }) {
   const isMenuOpen = menu !== null;
   const actionRef = useRef<HTMLButtonElement>(null);
+  const hasSaveGroup = Boolean(onDownload) || canExport;
+  const hasSyncGroup = Boolean(onForceSync ?? onForcePull);
 
   return (
     <ContextMenu
@@ -125,6 +129,7 @@ export function SidebarFileItem({
           {...THEME_CSS_HOOKS.sidebarFile}
           title={title}
           onClick={onOpen}
+          onKeyDown={handleRowKeys}
           {...(dragPath === undefined ? {} : savedFileDragProps(dragPath))}
         >
           {isExternal && (
@@ -138,7 +143,7 @@ export function SidebarFileItem({
           <span>{label}</span>
         </SidebarMenuButton>
         {shortcut ? (
-          <SidebarMenuBadge>
+          <SidebarMenuBadge data-sidebar-shortcut>
             <Kbd>{shortcut}</Kbd>
           </SidebarMenuBadge>
         ) : (
@@ -197,6 +202,7 @@ export function SidebarFileItem({
             </ContextMenuSubContent>
           </ContextMenuSub>
         )}
+        {hasSaveGroup && <ContextMenuSeparator />}
         {onDownload && (
           <ContextMenuItem onClick={onDownload}>
             <HugeiconsIcon icon={Download01Icon} strokeWidth={2} />
@@ -215,6 +221,7 @@ export function SidebarFileItem({
             </ContextMenuItem>
           </>
         )}
+        {hasSyncGroup && <ContextMenuSeparator />}
         {onForceSync && (
           <ContextMenuItem disabled={!canForceSync} onClick={onForceSync}>
             <HugeiconsIcon icon={CloudUploadIcon} strokeWidth={2} />
@@ -227,6 +234,7 @@ export function SidebarFileItem({
             Force changes from remote
           </ContextMenuItem>
         )}
+        <ContextMenuSeparator />
         <ContextMenuItem variant="destructive" onClick={onDelete}>
           {isExternal ? (
             <HugeiconsIcon icon={Cancel01Icon} strokeWidth={2} />

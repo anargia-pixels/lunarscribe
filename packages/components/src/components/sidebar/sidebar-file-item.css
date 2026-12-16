@@ -48,6 +48,17 @@
   opacity: 0;
 }
 
+/* A quick file switch number stays under the pointer; the action button waits until the modifier is released. */
+[data-sidebar-file-item]:has([data-sidebar-shortcut]) [data-sidebar-shortcut] {
+  opacity: 1;
+}
+
+[data-sidebar-file-item]:has([data-sidebar-shortcut])
+  [data-slot="sidebar-menu-action"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :is([data-sidebar-file-item], [data-sidebar-folder-row])
     [data-slot="sidebar-menu-badge"] {

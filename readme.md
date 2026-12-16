@@ -31,7 +31,9 @@ file storage, Excalidraw drawings, and PDF and DOCX export.
   own text. With the caret in a link, a bar under it shows the URL and can edit or remove
   the link. Ctrl+click (⌘+click on macOS) opens a link. A link to `#heading-name` jumps to
   that heading in the same note, for tables of contents and glossaries; the link form
-  suggests one for every heading.
+  suggests one for every heading. On desktop, a relative link such as
+  `journal/monday#later` opens that saved file and jumps to the heading. A name without an
+  extension means its markdown file.
 - **Collapsible headings:** A chevron beside every heading collapses everything under it
   until the next heading of the same or a higher level.
 - **Outline:** The outline lists a markdown note's headings as a branched menu:
@@ -76,7 +78,8 @@ file storage, Excalidraw drawings, and PDF and DOCX export.
   files into the markdown editor or give their paths to the desktop app. Packaged apps
   support file associations and `lunarscribe://open?path=...` links. Lunarscribe saves
   changes to the original file. When another program, such as an AI agent, changes an open
-  file, the editor reloads it; if you have unsaved edits, they are kept instead.
+  file, the editor reloads it. If you have unsaved edits, a message asks whether to keep
+  your edits or load the file, and autosave waits until you choose.
 - **Sidebar:** The sidebar lists saved notes and drawings in alphabetical order, grouped
   into folders that expand and collapse, followed by external files, which have an arrow
   before their names. Drag a file onto a folder to move it there, or use **Move to** in
@@ -84,14 +87,19 @@ file storage, Excalidraw drawings, and PDF and DOCX export.
   actions are Rename, Copy path, Reveal in file manager, Delete for saved files, and
   Remove for external entries. **Force changes to remote** replaces a saved file's remote
   copy with the local copy, and **Force changes from remote** replaces the local copy with
-  the remote one. Delete requires confirmation.
+  the remote one. Delete requires confirmation and moves the file to the system trash. If
+  the trash is not available, the dialog offers a permanent delete. Arrow keys, Home, and
+  End move through the list; Right and Left open and close folders.
 - **Section links:** Ctrl+click (⌘+click on macOS) a `#heading` link to jump to that
   heading. Back, from a mouse button or touchpad swipe, returns to where you were reading.
 - **Search:** Find shows matching text in the active buffer. It has controls for case
   matching, whole-word matching, and the next and previous matches. The fff search finds
   saved files by name or text, and external files by name. Closer name matches come first,
   and among them the most recently opened files. Results show highlighted matches and line
-  previews.
+  previews. When no file name matches, Enter searches inside the files.
+- **Keybinds:** Settings → Keybinds lists every keybind. Select one and press new keys to
+  change it, or reset it. Hold Ctrl (⌘ on macOS) to see a number beside the first nine
+  files in the sidebar, and press Ctrl+1 to Ctrl+9 to open one.
 - **PDF and DOCX export:** The sidebar has actions to export text files. For an open
   buffer, exports use the current edits. Exports use the selected theme and fonts. They
   keep formatted text, tables, code, and equations.
@@ -176,8 +184,8 @@ External files. The app saves edits to the original path.
 To rename a file:
 
 1. Open the file's action menu with a right-click or the ellipsis button.
-2. Select Rename.
-3. Enter the new name in the dialog.
+2. Select Rename. For the open file, you can select its name in the title bar instead.
+3. Enter the new name in the dialog. The dialog shows the final file name.
 4. Confirm the new name.
 
 To export a text file:

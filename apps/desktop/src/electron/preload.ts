@@ -142,14 +142,14 @@ const api: LunarscribeApi = {
     ipcRenderer.invoke("images:rename", name, title),
   moveFile: (name: string, folder: string): Promise<string> =>
     ipcRenderer.invoke("files:move", name, folder),
-  deleteFile: (name: string): Promise<void> =>
-    ipcRenderer.invoke("files:delete", name),
+  deleteFile: (name: string, permanent = false): Promise<void> =>
+    ipcRenderer.invoke("files:delete", name, permanent),
   createFolder: (parent: string, name: string): Promise<string> =>
     ipcRenderer.invoke("folders:create", parent, name),
   renameFolder: (path: string, name: string): Promise<string> =>
     ipcRenderer.invoke("folders:rename", path, name),
-  deleteFolder: (path: string): Promise<void> =>
-    ipcRenderer.invoke("folders:delete", path),
+  deleteFolder: (path: string, permanent = false): Promise<void> =>
+    ipcRenderer.invoke("folders:delete", path, permanent),
   onFilesChanged: (listener: (entries: SavedEntries) => void) => {
     const handler = (
       _event: Electron.IpcRendererEvent,

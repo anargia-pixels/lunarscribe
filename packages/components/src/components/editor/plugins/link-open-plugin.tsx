@@ -10,7 +10,7 @@ import {
   type LexicalEditor,
   type NodeKey,
 } from "lexical";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { $getHeadingAnchors, goToHeading } from "../heading-anchors";
 
@@ -98,15 +98,39 @@ function restorePosition(
   }
 }
 
-/** Opens another file a relative link such as `notes/plan.md#goals` points to. */
-export type OpenFileLink = (path: string, section: string | null) => void;
+/**
+ * A relative link such as `notes/plan.md#goals`: its file path, its decoded `#section`,
+ * and the web address Lexical reads it as, for a link like `example.com` that names no file.
+ */
+export type FileLink = { path: string; section: string | null; webUrl: string };
 
-/** Whether a link as written is a path to a file rather than a web, mail or heading link. */
-function isFileLink(url: string) {
-  return !isUrlTarget(url) && !url.startsWith("#") && !url.includes("@");
+/** Opens the file a link points to; resolves true when that is the file this editor shows. */
+export type OpenFileLink = (link: FileLink) => Promise<boolean>;
+
+/**
+ * Whether a link as written can be a path to a file. `raw` is the link as written and
+ * `url` the same link after Lexical sanitized it, which turns mail and phone links into
+ * `mailto:` and `tel:` ones.
+ */
+function isFileLink(raw: string, url: string) {
+  return (
+    !isUrlTarget(raw) &&
+    !raw.startsWith("#") &&
+    !raw.startsWith("//") &&
+    !/^(?:mailto|tel):/iu.test(url)
+  );
 }
 
-/** Splits a relative link into its file path and its `#section`, if any. */
+/** `text` with `%`-escapes decoded, or as is when it has a malformed one. */
+function decodeEscapes(text: string) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+/** Splits a relative link into its file path and its decoded `#section`, if any. */
 function splitFileLink(url: string) {
   const index = url.indexOf("#");
 
@@ -114,7 +138,12 @@ function splitFileLink(url: string) {
     return { path: url, section: null };
   }
 
-  return { path: url.slice(0, index), section: url.slice(index + 1) || null };
+  const section = url.slice(index + 1);
+
+  return {
+    path: url.slice(0, index),
+    section: section ? decodeEscapes(section) : null,
+  };
 }
 
 /**
@@ -135,17 +164,23 @@ export function LinkOpenPlugin({
   const [hovered, setHovered] = useState<HTMLAnchorElement | null>(null);
   const [editorId] = useState(() => crypto.randomUUID());
 
-  const openFileLink = useEffectEvent((path: string, section: string | null) =>
-    onOpenFileLink?.(path, section),
+  const openFileLink = useEffectEvent(
+    (link: FileLink) => onOpenFileLink?.(link) ?? Promise.resolve(false),
   );
 
   const opensFileLinks = onOpenFileLink !== undefined;
 
   const readSection = useEffectEvent(() => readInitialSection?.() ?? null);
 
+  // Reading the section takes it, and StrictMode runs the effect twice, so the ref
+  // keeps it until the jump.
+  const initialSection = useRef<string | null>(null);
+
   // Waits two frames so the restored scroll position is applied before the jump.
   useEffect(() => {
-    const section = readSection();
+    initialSection.current ??= readSection();
+
+    const section = initialSection.current;
 
     if (section === null) {
       return;
@@ -153,6 +188,8 @@ export function LinkOpenPlugin({
 
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
+        initialSection.current = null;
+
         const key = editor.read(
           () =>
             $getHeadingAnchors().find((heading) => heading.slug === section)
@@ -194,12 +231,17 @@ export function LinkOpenPlugin({
       if (url?.startsWith("#")) {
         event.preventDefault();
         goToSection(editor, editorId, url.slice(1));
-      } else if (raw && opensFileLinks && isFileLink(raw)) {
+      } else if (raw && url && opensFileLinks && isFileLink(raw, url)) {
         event.preventDefault();
 
         const { path, section } = splitFileLink(raw);
 
-        openFileLink(path, section);
+        // A link to this same file only moves within it.
+        void openFileLink({ path, section, webUrl: url }).then((isHere) => {
+          if (isHere && section !== null) {
+            goToSection(editor, editorId, section);
+          }
+        });
       } else if (url) {
         event.preventDefault();
         // The desktop app hands new windows to the system browser.

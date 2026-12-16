@@ -271,9 +271,7 @@ export default function Page() {
               }
             }}
             images={images}
-            onOpenFileLink={(path, section) =>
-              void openFileLink(buffer, path, section)
-            }
+            onOpenFileLink={(link) => openFileLink(buffer, link)}
             readInitialSection={() => takeLinkedSection(buffer)}
           />
         </EditorFileDropZone>

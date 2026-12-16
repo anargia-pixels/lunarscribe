@@ -22,43 +22,23 @@ export type DrawingEditorProps = {
 /** The canvas color Excalidraw saves when the user never picks one. */
 const DEFAULT_BACKGROUND = "#ffffff";
 
-/**
- * A default canvas shows clear in the editor, so the app's background shows through
- * in both themes. Excalidraw inverts a set color in dark mode, so a color could not
- * match. A canvas color the user picked stays as is.
- */
-const CLEAR_BACKGROUND = "transparent";
-
 /** Parses and validates a saved scene; an empty or unreadable one opens a blank canvas. */
 function parseScene(scene: string): ExcalidrawInitialDataState {
-  const blank = { appState: { viewBackgroundColor: CLEAR_BACKGROUND } };
-
   if (!scene) {
-    return blank;
+    return {};
   }
 
   try {
     const data = JSON.parse(scene);
 
     // Saved collaborators are a plain object, but Excalidraw iterates them as a Map and crashes.
-    const restored = restore(
+    return restore(
       { ...data, appState: { ...data.appState, collaborators: undefined } },
       null,
       null,
     );
-
-    const background = restored.appState.viewBackgroundColor;
-
-    return {
-      ...restored,
-      appState: {
-        ...restored.appState,
-        viewBackgroundColor:
-          background === DEFAULT_BACKGROUND ? CLEAR_BACKGROUND : background,
-      },
-    };
   } catch {
-    return blank;
+    return {};
   }
 }
 
@@ -113,7 +93,16 @@ export function DrawingEditor({ scene, theme, onChange }: DrawingEditorProps) {
   }, [api]);
 
   return (
-    <div ref={wrapperRef} className="bg-background min-h-0 flex-1">
+    // A default canvas blends into the app background (drawing-editor.css), so it
+    // matches in both themes while the scene and its exports keep their white.
+    <div
+      ref={wrapperRef}
+      className="bg-background min-h-0 flex-1"
+      data-blend-canvas={
+        (initialData.appState?.viewBackgroundColor ?? DEFAULT_BACKGROUND) ===
+          DEFAULT_BACKGROUND || undefined
+      }
+    >
       <Excalidraw
         excalidrawAPI={setApi}
         initialData={initialData}
@@ -140,20 +129,7 @@ export function DrawingEditor({ scene, theme, onChange }: DrawingEditorProps) {
 
           elementsVersion.current = version;
 
-          // The file keeps the default color, so exports and other apps see a white canvas.
-          const viewBackgroundColor =
-            appState.viewBackgroundColor === CLEAR_BACKGROUND
-              ? DEFAULT_BACKGROUND
-              : appState.viewBackgroundColor;
-
-          onChange(
-            serializeAsJSON(
-              elements,
-              { ...appState, viewBackgroundColor },
-              files,
-              "local",
-            ),
-          );
+          onChange(serializeAsJSON(elements, appState, files, "local"));
         }}
       />
     </div>

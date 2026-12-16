@@ -100,6 +100,21 @@
   color: var(--muted-foreground);
 }
 
+/* A default white canvas takes on the app background without changing the scene, so
+   exports keep their white. Multiply keeps the background where the canvas is white.
+   In dark mode a full inversion turns the canvas black, and screen keeps it there. */
+:root [data-blend-canvas] .excalidraw canvas.excalidraw__canvas.static {
+  mix-blend-mode: multiply;
+}
+
+:root
+  [data-blend-canvas]
+  .excalidraw.theme--dark
+  canvas.excalidraw__canvas.static {
+  filter: invert(100%) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+
 /* Tooltips are portalled outside the drawing editor. */
 :root .excalidraw-tooltip {
   --ui-font: var(--font-ui);

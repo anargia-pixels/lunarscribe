@@ -594,88 +594,91 @@ export function AppSidebar() {
             </SidebarSavedFilesDropZone>
           </SidebarFileList>
         </SidebarContent>
-        {dialog?.kind === "rename" && (
-          <RenameFileDialog
-            key={fileKey(dialog.target)}
-            name={dialog.target.name}
-            initialTitle={stemOf(dialog.target.name)}
-            onClose={() => setDialog(null)}
-            onRename={(title) => renameFile(dialog.target, title)}
-            check={(title) => checkRename(dialog.target, title)}
-          />
-        )}
-        {isRenamingActive &&
-          (activeTarget ? (
-            <RenameFileDialog
-              key={fileKey(activeTarget)}
-              name={baseNameOf(activeTarget.name)}
-              initialTitle={stemOf(activeTarget.name)}
-              onClose={() => setRenamingActive(false)}
-              onRename={(title) => renameFile(activeTarget, title)}
-              check={(title) => checkRename(activeTarget, title)}
-            />
-          ) : (
-            activeBuffer && (
-              <RenameFileDialog
-                key={activeBuffer.id}
-                name={`${activeBuffer.title}${BUFFER_EXTENSIONS[activeBuffer.kind]}`}
-                initialTitle={activeBuffer.title}
-                onClose={() => setRenamingActive(false)}
-                onRename={async (title) => renameBuffer(activeBuffer.id, title)}
-              />
-            )
-          ))}
-        {dialog?.kind === "new-folder" && (
-          <FolderNameDialog
-            key={`new:${dialog.parent}`}
-            title="New folder"
-            description={
-              dialog.parent
-                ? `Create a folder inside “${baseNameOf(dialog.parent)}”.`
-                : "Create a folder in lunarscribe."
-            }
-            confirmLabel="Create"
-            onClose={() => setDialog(null)}
-            onConfirm={(name) => createFolder(dialog.parent, name)}
-          />
-        )}
-        {dialog?.kind === "rename-folder" && (
-          <FolderNameDialog
-            key={`rename:${dialog.path}`}
-            title="Rename folder"
-            description={`Choose a new name for “${baseNameOf(dialog.path)}”.`}
-            confirmLabel="Rename"
-            initialName={baseNameOf(dialog.path)}
-            onClose={() => setDialog(null)}
-            onConfirm={(name) => renameFolderTo(dialog.path, name)}
-          />
-        )}
-        {dialog?.kind === "delete-folder" && (
-          <DeleteFolderDialog
-            key={dialog.path}
-            name={baseNameOf(dialog.path)}
-            fileCount={
-              files.filter((name) => isInFolder(name, dialog.path)).length
-            }
-            onClose={() => setDialog(null)}
-            onDelete={() => deleteFolder(dialog.path)}
-            toTrash
-          />
-        )}
-        {dialog?.kind === "delete" && (
-          <DeleteFileDialog
-            key={fileKey(dialog.target)}
-            name={dialog.target.name}
-            onClose={() => setDialog(null)}
-            onDelete={() => deleteFile(dialog.target.name)}
-            toTrash
-          />
-        )}
         <SidebarResizeRail
           width={sidebarWidth}
           onWidthChange={setSidebarWidth}
         />
       </Sidebar>
+      {/* Outside <Sidebar>, whose narrow-window sheet unmounts its children while closed. */}
+      {dialog?.kind === "rename" && (
+        <RenameFileDialog
+          key={fileKey(dialog.target)}
+          name={dialog.target.name}
+          initialTitle={stemOf(dialog.target.name)}
+          onClose={() => setDialog(null)}
+          onRename={(title) => renameFile(dialog.target, title)}
+          check={(title) => checkRename(dialog.target, title)}
+        />
+      )}
+      {isRenamingActive &&
+        (activeTarget ? (
+          <RenameFileDialog
+            key={fileKey(activeTarget)}
+            name={baseNameOf(activeTarget.name)}
+            initialTitle={stemOf(activeTarget.name)}
+            onClose={() => setRenamingActive(false)}
+            onRename={(title) => renameFile(activeTarget, title)}
+            check={(title) => checkRename(activeTarget, title)}
+          />
+        ) : (
+          activeBuffer && (
+            <RenameFileDialog
+              key={activeBuffer.id}
+              name={`${activeBuffer.title}${BUFFER_EXTENSIONS[activeBuffer.kind]}`}
+              initialTitle={activeBuffer.title}
+              onClose={() => setRenamingActive(false)}
+              onRename={async (title) => renameBuffer(activeBuffer.id, title)}
+            />
+          )
+        ))}
+      {dialog?.kind === "new-folder" && (
+        <FolderNameDialog
+          key={`new:${dialog.parent}`}
+          title="New folder"
+          description={
+            dialog.parent
+              ? `Create a folder inside “${baseNameOf(dialog.parent)}”.`
+              : "Create a folder in lunarscribe."
+          }
+          confirmLabel="Create"
+          onClose={() => setDialog(null)}
+          onConfirm={(name) => createFolder(dialog.parent, name)}
+        />
+      )}
+      {dialog?.kind === "rename-folder" && (
+        <FolderNameDialog
+          key={`rename:${dialog.path}`}
+          title="Rename folder"
+          description={`Choose a new name for “${baseNameOf(dialog.path)}”.`}
+          confirmLabel="Rename"
+          initialName={baseNameOf(dialog.path)}
+          onClose={() => setDialog(null)}
+          onConfirm={(name) => renameFolderTo(dialog.path, name)}
+        />
+      )}
+      {dialog?.kind === "delete-folder" && (
+        <DeleteFolderDialog
+          key={dialog.path}
+          name={baseNameOf(dialog.path)}
+          fileCount={
+            files.filter((name) => isInFolder(name, dialog.path)).length
+          }
+          onClose={() => setDialog(null)}
+          onDelete={() => deleteFolder(dialog.path)}
+          onDeletePermanently={() => deleteFolder(dialog.path, true)}
+          toTrash
+        />
+      )}
+      {dialog?.kind === "delete" && (
+        <DeleteFileDialog
+          key={fileKey(dialog.target)}
+          name={dialog.target.name}
+          onClose={() => setDialog(null)}
+          onDelete={() => deleteFile(dialog.target.name)}
+          onDeletePermanently={() => deleteFile(dialog.target.name, true)}
+          toTrash
+        />
+      )}
       <FileSearchDialog
         open={isSearchOpen}
         onOpenChange={setIsSearchOpen}

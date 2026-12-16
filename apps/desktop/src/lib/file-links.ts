@@ -1,6 +1,8 @@
+import type { FileLink } from "@lunarscribe/components/editor/markdown-editor";
 import { toast } from "@lunarscribe/components/ui/toast";
+import { getFileExtension, isTextFile } from "@lunarscribe/utils/file-kinds";
 import { resolveRelativeImagePath } from "@lunarscribe/utils/images";
-import { baseNameOf, folderOf } from "@lunarscribe/utils/saved-paths";
+import { folderOf } from "@lunarscribe/utils/saved-paths";
 
 import { useBufferStore } from "@/stores/buffer-store";
 
@@ -11,44 +13,61 @@ export type LinkSource = {
   externalPath: string | null;
 };
 
-/** The file a link is opening, and the heading to jump to once its editor mounts. */
-let pending: LinkedSection | null = null;
-
 type LinkedSection = {
   fileName: string | null;
   externalPath: string | null;
   section: string;
 };
 
-/** The `#section` of the link that opened `buffer`, read once when its editor mounts. */
-export function takeLinkedSection(buffer: LinkSource) {
-  if (
-    pending === null ||
-    pending.fileName !== buffer.fileName ||
-    pending.externalPath !== buffer.externalPath
-  ) {
-    return null;
-  }
+/** The file a link is opening, and the heading to jump to once its editor mounts. */
+let pending: LinkedSection | null = null;
 
-  const { section } = pending;
+/**
+ * The `#section` of the link that opened `buffer`, read when its editor mounts. Any
+ * mount takes the pending section, so one left by a failed open cannot jump later.
+ */
+export function takeLinkedSection(buffer: LinkSource) {
+  const taken = pending;
 
   pending = null;
 
-  return section;
+  return taken !== null &&
+    taken.fileName === buffer.fileName &&
+    taken.externalPath === buffer.externalPath
+    ? taken.section
+    : null;
 }
 
-/** `path` and, for a name without an extension, the markdown file it means. */
-function withMarkdownExtension(path: string) {
-  return baseNameOf(path).includes(".") ? [path] : [path, `${path}.md`];
+/** `text` with `%`-escapes decoded, or as is when it has a malformed one. */
+function decodeEscapes(text: string) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
 }
 
-/** The saved file `path` points to from `folder`, else from the top level. */
+/**
+ * Whether a link that names no file reads as a web address, such as `example.com` or
+ * `www.example.com/page?q=1`, rather than a missing note such as `plan.md`.
+ */
+function isWebAddress(path: string) {
+  const host = path.split(/[/?]/u)[0] ?? "";
+
+  return (
+    /^[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}$/iu.test(host) &&
+    getFileExtension(host) === null
+  );
+}
+
+/** The saved file `path` points to from `folder`, else from the top level; a name can leave out `.md`. */
 async function findSavedFile(folder: string, path: string) {
   const { files } = await window.lunarscribe.listFiles();
   const saved = new Set(files);
+  const written = [...new Set([path, decodeEscapes(path)])];
 
   for (const base of [folder, ""]) {
-    for (const candidate of withMarkdownExtension(path)) {
+    for (const candidate of written.flatMap((name) => [name, `${name}.md`])) {
       const name = resolveRelativeImagePath(base, candidate);
 
       if (name !== null && saved.has(name)) {
@@ -60,20 +79,69 @@ async function findSavedFile(folder: string, path: string) {
   return null;
 }
 
+/** `path` resolved on disk next to the external file at `externalPath`; a name can leave out `.md`. */
+function resolveExternalPath(externalPath: string, path: string) {
+  const decoded = decodeEscapes(path);
+
+  const parts = decoded.startsWith("/")
+    ? []
+    : externalPath.split("/").slice(0, -1);
+
+  for (const part of decoded.split("/")) {
+    if (part === "..") {
+      parts.pop();
+    } else if (part !== "" && part !== ".") {
+      parts.push(part);
+    }
+  }
+
+  const resolved = `/${parts.filter(Boolean).join("/")}`;
+
+  return getFileExtension(resolved) === null ? `${resolved}.md` : resolved;
+}
+
+/** Reports a link that names no file. */
+function showNotFound(path: string) {
+  toast.add({
+    type: "error",
+    title: "File not found",
+    description: `Lunarscribe couldn't find “${path}”.`,
+  });
+}
+
 /**
- * Opens the file a relative link in `source` points to, jumping to `section` once its
- * editor mounts. Links in an external file resolve next to it on disk.
+ * Opens the file a relative link in `source` points to, jumping to its section once its
+ * editor mounts. Links in an external file resolve next to it on disk. A link that names
+ * no file but reads as a web address opens in the browser. Resolves true when the link
+ * points to `source` itself, so its editor jumps instead.
  */
 export async function openFileLink(
   source: LinkSource,
-  path: string,
-  section: string | null,
+  { path, section, webUrl }: FileLink,
 ) {
   const { openFile, openExternalFiles } = useBufferStore.getState();
 
+  pending = null;
+
   if (source.externalPath !== null) {
-    const url = new URL(path, `file://${encodeURI(source.externalPath)}`);
-    const linked = decodeURIComponent(url.pathname);
+    // Main cannot list the folder of an external file, so a web-like link goes to the browser.
+    if (isWebAddress(path)) {
+      window.open(webUrl, "_blank", "noopener");
+
+      return false;
+    }
+
+    const linked = resolveExternalPath(source.externalPath, path);
+
+    if (linked === source.externalPath) {
+      return true;
+    }
+
+    if (!isTextFile(linked)) {
+      showNotFound(path);
+
+      return false;
+    }
 
     pending =
       section === null
@@ -81,7 +149,7 @@ export async function openFileLink(
         : { fileName: null, externalPath: linked, section };
     await openExternalFiles([linked]);
 
-    return;
+    return false;
   }
 
   const folder =
@@ -90,16 +158,35 @@ export async function openFileLink(
   const name = await findSavedFile(folder, path);
 
   if (name === null) {
-    toast.add({
-      type: "error",
-      title: "File not found",
-      description: `Lunarscribe couldn't find “${path}”.`,
-    });
+    if (isWebAddress(path)) {
+      window.open(webUrl, "_blank", "noopener");
+    } else {
+      showNotFound(path);
+    }
 
-    return;
+    return false;
   }
 
+  if (name === source.fileName) {
+    return true;
+  }
+
+  // Only a text file opens in the markdown editor, which reads the section.
   pending =
-    section === null ? null : { fileName: name, externalPath: null, section };
-  await openFile(name);
+    section !== null && isTextFile(name)
+      ? { fileName: name, externalPath: null, section }
+      : null;
+
+  try {
+    await openFile(name);
+  } catch (error) {
+    pending = null;
+    toast.add({
+      type: "error",
+      title: "Unable to open the file",
+      description: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  return false;
 }

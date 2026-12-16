@@ -3900,3 +3900,13 @@ export function findColorTheme(id: string | null): ColorTheme | undefined {
 
   return COLOR_THEMES.find((colorTheme) => colorTheme.id === id);
 }
+
+/**
+ * Drops a saved theme id that has no colors for `mode`, such as Catppuccin in dark mode,
+ * whose default colors already are that theme. Other ids, imported ones too, stay.
+ */
+export function savedColorTheme(id: string | null, mode: "light" | "dark") {
+  const colorTheme = findColorTheme(id);
+
+  return colorTheme && colorTheme[mode] === undefined ? null : id;
+}

@@ -51,7 +51,7 @@ export type { EditorImages, ImageSource } from "./plugins/image-context";
 
 export type { EditorSpelling } from "./spelling";
 
-export type { OpenFileLink } from "./plugins/link-open-plugin";
+export type { FileLink, OpenFileLink } from "./plugins/link-open-plugin";
 
 /** The frontmatter panel, read-only while the editor is in view only. */
 function FrontmatterPlugin(props: ComponentProps<typeof FrontmatterPanel>) {

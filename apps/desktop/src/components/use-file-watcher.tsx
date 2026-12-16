@@ -16,27 +16,33 @@ function getWatchedFiles(): WatchedFile[] {
   });
 }
 
-/** The open question for each file, so a newer change replaces the older toast. */
-const openQuestions = new Map<string, string>();
+/** A held buffer's open toast, and the saved text it held against. */
+type OpenQuestion = { toastId: string; savedContent: string };
+
+/** The open question for each held buffer, by buffer id. */
+const openQuestions = new Map<string, OpenQuestion>();
 
 /**
  * Asks which text wins when another program writes a file whose buffer has unsaved edits.
  * Saves wait until the user picks; a later change replaces this toast with its own text.
  */
-function askWhichVersion(change: WatchedFileChange) {
+function askWhichVersion(change: WatchedFileChange, id: string) {
   const name = change.kind === "saved" ? change.name : change.path;
-  const key = `${change.kind}:${name}`;
-  const previous = openQuestions.get(key);
+  const previous = openQuestions.get(id);
 
   // Forget the older toast first, so its onClose does not release the held saves.
   if (previous !== undefined) {
-    openQuestions.delete(key);
-    toast.close(previous);
+    openQuestions.delete(id);
+    toast.close(previous.toastId);
   }
 
   const choose = (keep: "file" | "buffer") => {
-    openQuestions.delete(key);
-    useBufferStore.getState().resolveWatchedFile(change, keep);
+    if (openQuestions.get(id)?.toastId !== toastId) {
+      return;
+    }
+
+    openQuestions.delete(id);
+    useBufferStore.getState().resolveWatchedFile(id, change.content, keep);
     toast.close(toastId);
   };
 
@@ -62,14 +68,34 @@ function askWhichVersion(change: WatchedFileChange) {
     timeout: 0,
     // Closing without a choice lets saves run again; a saved file's save then reports the conflict.
     onClose: () => {
-      if (openQuestions.get(key) === toastId) {
-        openQuestions.delete(key);
-        useBufferStore.getState().releaseWatchedFile(change);
+      if (openQuestions.get(id)?.toastId === toastId) {
+        openQuestions.delete(id);
+        useBufferStore.getState().releaseWatchedFile(id);
       }
     },
   });
 
-  openQuestions.set(key, toastId);
+  const savedContent =
+    useBufferStore.getState().buffers.find((buffer) => buffer.id === id)
+      ?.savedContent ?? "";
+
+  openQuestions.set(id, { toastId, savedContent });
+}
+
+/**
+ * Closes questions whose buffer closed or loaded new saved text another way, such as a
+ * sync pull or a reload, so a stale choice cannot overwrite it.
+ */
+function closeStaleQuestions() {
+  const { buffers } = useBufferStore.getState();
+
+  for (const [id, question] of openQuestions) {
+    const buffer = buffers.find((candidate) => candidate.id === id);
+
+    if (!buffer || buffer.savedContent !== question.savedContent) {
+      toast.close(question.toastId);
+    }
+  }
 }
 
 /** Reloads open buffers when another program, such as an agent, writes their files. */
@@ -88,12 +114,18 @@ export function useFileWatcher() {
     };
 
     watch();
-    const unsubscribeBuffers = useBufferStore.subscribe(watch);
+
+    const unsubscribeBuffers = useBufferStore.subscribe(() => {
+      watch();
+      closeStaleQuestions();
+    });
 
     const unsubscribeChanges = window.lunarscribe.onWatchedFileChanged(
       (change) => {
-        if (!useBufferStore.getState().applyWatchedFile(change)) {
-          askWhichVersion(change);
+        const heldId = useBufferStore.getState().applyWatchedFile(change);
+
+        if (heldId !== null) {
+          askWhichVersion(change, heldId);
         }
       },
     );
@@ -102,6 +134,10 @@ export function useFileWatcher() {
       unsubscribeBuffers();
       unsubscribeChanges();
       window.lunarscribe.watchFiles([]);
+
+      for (const question of openQuestions.values()) {
+        toast.close(question.toastId);
+      }
     };
   }, []);
 }

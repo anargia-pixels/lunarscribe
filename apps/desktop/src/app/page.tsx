@@ -17,6 +17,7 @@ import { Button } from "@lunarscribe/components/ui/button";
 import { SidebarTrigger } from "@lunarscribe/components/ui/sidebar";
 import { TooltipProvider } from "@lunarscribe/components/ui/tooltip";
 import { BUFFER_EXTENSIONS } from "@lunarscribe/utils/file-kinds";
+import { useAppHotkeys } from "@tanstack/react-hotkeys";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
@@ -25,6 +26,7 @@ import {
   useEditorImages,
   useSavedImageSource,
 } from "@/components/use-editor-images";
+import { keybindKeys } from "@/lib/keybinds";
 import { useAppearanceStore } from "@/stores/appearance-store";
 import { bufferFileKey, useBufferStore } from "@/stores/buffer-store";
 import { useFileAccessStore } from "@/stores/file-access-store";
@@ -108,6 +110,7 @@ export default function Page() {
   const theme = useAppearanceStore((state) => state.theme);
   const setOutline = useSidebarStore((state) => state.setOutline);
   const toggleOutline = useSidebarStore((state) => state.toggleOutline);
+  const appHotkeys = useAppHotkeys();
 
   const showEditorToolbar = useAppearanceStore(
     (state) => state.showEditorToolbar,
@@ -185,11 +188,7 @@ export default function Page() {
           <Hint
             label="Toggle sidebar"
             side="bottom"
-            shortcut={[
-              window.lunarscribe.platform === "darwin" ? "⌘" : "Ctrl",
-              "⇧",
-              "B",
-            ]}
+            shortcut={keybindKeys(appHotkeys["view.sidebar"].hotkey)}
           >
             <SidebarTrigger className="absolute left-3" />
           </Hint>
@@ -209,11 +208,7 @@ export default function Page() {
             <Hint
               label="Toggle outline"
               side="bottom"
-              shortcut={[
-                window.lunarscribe.platform === "darwin" ? "⌘" : "Ctrl",
-                window.lunarscribe.platform === "darwin" ? "⌥" : "Alt",
-                "B",
-              ]}
+              shortcut={keybindKeys(appHotkeys["view.outline"].hotkey)}
             >
               <Button
                 variant="ghost"

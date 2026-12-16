@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { AppOutlineSidebar } from "@/components/app-outline-sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
+import { KeybindsProvider } from "@/components/keybinds-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { useFileWatcher } from "@/components/use-file-watcher";
 import { useMouseNavigation } from "@/components/use-mouse-navigation";
@@ -18,8 +19,8 @@ import { useSync } from "@/components/use-sync";
 import { useZoomShortcut } from "@/components/use-zoom-shortcut";
 import { useSidebarStore } from "@/stores/sidebar-store";
 
-/** App shell shared by every page: sidebar on the left, page content in the inset, outline on the right. */
-export default function RootLayout({ children }: { children: ReactNode }) {
+/** Sidebar on the left, page content in the inset, outline on the right. */
+function AppShell({ children }: { children: ReactNode }) {
   const sidebarOpen = useSidebarStore((state) => state.open);
   const setSidebarOpen = useSidebarStore((state) => state.setOpen);
   const sidebarWidth = useSidebarStore((state) => state.width);
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <TooltipProvider>
           <SidebarProvider
             open={sidebarOpen}
+            keyboardShortcut={null}
             onOpenChange={setSidebarOpen}
             style={sidebarStyle}
           >
@@ -54,5 +56,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </TooltipProvider>
       </Toaster>
     </ThemeProvider>
+  );
+}
+
+/** App shell shared by every page, inside the keybinds its hooks register. */
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <KeybindsProvider>
+      <AppShell>{children}</AppShell>
+    </KeybindsProvider>
   );
 }

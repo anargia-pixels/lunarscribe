@@ -233,6 +233,17 @@ The panel on the left of the settings window listing its sections in labelled
 groups, with About at the bottom. It never collapses.
 _Avoid_: settings menu, settings nav, preferences sidebar
 
+**Keybind**:
+A key combination that runs an app action, such as Ctrl+S (⌘+S on macOS) to save.
+The Keybinds section of the settings window lists every keybind of the desktop app,
+records new keys for one, and resets it to its default.
+_Avoid_: key binding, hotkey (except in TanStack Hotkeys API names)
+
+**Quick file switch**:
+Holding Ctrl (⌘ on macOS) numbers the first nine files the sidebar shows, top to bottom,
+leaving out files in collapsed folders. Ctrl+1 to Ctrl+9 opens that file.
+_Avoid_: file jump, tab switch
+
 **Theme**:
 The color scheme: light (a warm paper palette) or dark (Catppuccin Mocha).
 _Avoid_: mode, skin, color mode

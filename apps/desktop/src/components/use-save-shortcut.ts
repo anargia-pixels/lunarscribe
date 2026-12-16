@@ -1,6 +1,7 @@
 import { reportFileError } from "@lunarscribe/components/lib/file-feedback";
 import { toast } from "@lunarscribe/components/ui/toast";
-import { createElement, useEffect } from "react";
+import { useAppHotkeys, useHotkey } from "@tanstack/react-hotkeys";
+import { createElement } from "react";
 
 import { useBufferStore } from "@/stores/buffer-store";
 import { useSyncStore } from "@/stores/sync-store";
@@ -20,58 +21,35 @@ async function pushSavedFile(fileName: string) {
   }
 }
 
-/** Capture the save shortcut before the editor or Electron processes it. */
+/** The save keybind saves the active buffer and pushes it when sync is on. */
 export function useSaveShortcut() {
-  useEffect(() => {
-    const handleSaveShortcut = async (event: KeyboardEvent) => {
-      if (
-        event.key.toLowerCase() !== "s" ||
-        !(event.ctrlKey || event.metaKey) ||
-        event.altKey ||
-        event.shiftKey ||
-        event.isComposing
-      ) {
-        return;
+  const appHotkeys = useAppHotkeys();
+
+  useHotkey(appHotkeys["file.save"], async () => {
+    const id = useBufferStore.getState().activeId;
+
+    try {
+      const fileName = await useBufferStore.getState().saveActiveBuffer();
+
+      const buffer = useBufferStore
+        .getState()
+        .buffers.find((candidate) => candidate.id === id);
+
+      toast.add({
+        type: "success",
+        title: "File saved",
+        description: createElement("code", null, fileName),
+      });
+
+      if (buffer?.fileName && useSyncStore.getState().provider) {
+        await pushSavedFile(buffer.fileName);
       }
-
-      // Repeated keys must also suppress Electron's default save action.
-      event.preventDefault();
-      event.stopPropagation();
-
-      if (event.repeat) {
-        return;
-      }
-
-      const id = useBufferStore.getState().activeId;
-
-      try {
-        const fileName = await useBufferStore.getState().saveActiveBuffer();
-
-        const buffer = useBufferStore
-          .getState()
-          .buffers.find((candidate) => candidate.id === id);
-
-        toast.add({
-          type: "success",
-          title: "File saved",
-          description: createElement("code", null, fileName),
-        });
-
-        if (buffer?.fileName && useSyncStore.getState().provider) {
-          await pushSavedFile(buffer.fileName);
-        }
-      } catch (cause) {
-        reportFileError(
-          cause,
-          "Unable to save file",
-          "The file could not be saved.",
-        );
-      }
-    };
-
-    window.addEventListener("keydown", handleSaveShortcut, true);
-
-    return () =>
-      window.removeEventListener("keydown", handleSaveShortcut, true);
-  }, []);
+    } catch (cause) {
+      reportFileError(
+        cause,
+        "Unable to save file",
+        "The file could not be saved.",
+      );
+    }
+  });
 }

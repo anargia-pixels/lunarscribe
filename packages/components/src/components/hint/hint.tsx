@@ -6,6 +6,9 @@ import {
 } from "@lunarscribe/components/ui/tooltip";
 import type { ComponentProps, ReactElement } from "react";
 
+/** A keybind an app listens for: its keys for a `Hint` and its `aria-keyshortcuts` value. */
+export type Keybind = { keys: readonly string[]; aria: string };
+
 /** Renders `children` as the tooltip trigger so the control itself receives hover and focus. */
 export function Hint({
   label,

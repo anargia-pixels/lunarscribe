@@ -1,6 +1,7 @@
 import {
   Database01Icon,
   InformationCircleIcon,
+  KeyboardIcon,
   PaintBoardIcon,
   RefreshIcon,
 } from "@hugeicons/core-free-icons";
@@ -16,7 +17,12 @@ import {
   SidebarMenuItem,
 } from "@lunarscribe/components/ui/sidebar";
 
-export type SettingsSection = "appearances" | "syncing" | "storage" | "about";
+export type SettingsSection =
+  | "appearances"
+  | "keybinds"
+  | "syncing"
+  | "storage"
+  | "about";
 
 type SectionLink = {
   section: SettingsSection;
@@ -27,6 +33,7 @@ type SectionLink = {
 /** Each section's name, used in the settings sidebar and the settings window's breadcrumb. */
 export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
   appearances: "Appearance",
+  keybinds: "Keybinds",
   syncing: "Syncing",
   storage: "Storage",
   about: "About",
@@ -40,6 +47,11 @@ const GROUPS: { label: string; links: SectionLink[] }[] = [
         section: "appearances",
         label: SETTINGS_SECTION_LABELS.appearances,
         icon: PaintBoardIcon,
+      },
+      {
+        section: "keybinds",
+        label: SETTINGS_SECTION_LABELS.keybinds,
+        icon: KeyboardIcon,
       },
     ],
   },
@@ -85,16 +97,18 @@ function SectionButton({
 
 /**
  * Settings navigation listing the sections of the settings window in labelled
- * groups, with About at the bottom; it never collapses. About is listed only
- * when `hasAbout` is set.
+ * groups, with About at the bottom; it never collapses. Keybinds and About are
+ * listed only when `hasKeybinds` and `hasAbout` are set.
  */
 export function SettingsSidebar({
   section,
   onSectionChange,
+  hasKeybinds,
   hasAbout,
 }: {
   section: SettingsSection;
   onSectionChange: (section: SettingsSection) => void;
+  hasKeybinds: boolean;
   hasAbout: boolean;
 }) {
   return (
@@ -104,14 +118,16 @@ export function SettingsSidebar({
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarMenu>
-              {group.links.map((link) => (
-                <SectionButton
-                  key={link.section}
-                  link={link}
-                  isActive={section === link.section}
-                  onSectionChange={onSectionChange}
-                />
-              ))}
+              {group.links
+                .filter((link) => hasKeybinds || link.section !== "keybinds")
+                .map((link) => (
+                  <SectionButton
+                    key={link.section}
+                    link={link}
+                    isActive={section === link.section}
+                    onSectionChange={onSectionChange}
+                  />
+                ))}
             </SidebarMenu>
           </SidebarGroup>
         ))}

@@ -3,6 +3,7 @@ import { StoragePane as SharedStoragePane } from "@lunarscribe/components/settin
 import { useAppearanceStore } from "@/stores/appearance-store";
 import { useBufferStore } from "@/stores/buffer-store";
 import { useFileAccessStore } from "@/stores/file-access-store";
+import { useKeybindStore } from "@/stores/keybind-store";
 import { useSidebarStore } from "@/stores/sidebar-store";
 import { useZoomStore } from "@/stores/zoom-store";
 
@@ -22,6 +23,11 @@ const PERSISTED_STORES = [
     label: "File history",
     description: "When each file was last opened and where you were scrolled.",
     persist: useFileAccessStore.persist,
+  },
+  {
+    label: "Keybinds",
+    description: "The keybinds you changed from their defaults.",
+    persist: useKeybindStore.persist,
   },
   {
     label: "Layout",

@@ -2,7 +2,6 @@ import { DeleteFileDialog } from "@lunarscribe/components/file-dialog/delete-fil
 import { DeleteFolderDialog } from "@lunarscribe/components/file-dialog/delete-folder-dialog";
 import { FolderNameDialog } from "@lunarscribe/components/file-dialog/folder-name-dialog";
 import { RenameFileDialog } from "@lunarscribe/components/file-dialog/rename-file-dialog";
-import { useSearchShortcut } from "@lunarscribe/components/hooks/use-search-shortcut";
 import { runFileAction } from "@lunarscribe/components/lib/file-feedback";
 import { FileSearchDialog } from "@lunarscribe/components/search/file-search-dialog";
 import { SettingsDialog } from "@lunarscribe/components/settings-dialog/settings-dialog";
@@ -22,6 +21,7 @@ import {
   Sidebar,
   SidebarContent,
   SidebarMenu,
+  useSidebar,
 } from "@lunarscribe/components/ui/sidebar";
 import { toast } from "@lunarscribe/components/ui/toast";
 import { isTextFile, stemOf } from "@lunarscribe/utils/file-kinds";
@@ -34,11 +34,22 @@ import {
   folderOf,
   isInFolder,
 } from "@lunarscribe/utils/saved-paths";
-import type { SavedEntries } from "@lunarscribe/utils/saved-paths";
+import type {
+  SavedEntries,
+  SavedTreeNode,
+} from "@lunarscribe/utils/saved-paths";
+import {
+  formatForDisplay,
+  useAppHotkeys,
+  useHotkey,
+  useHotkeyHints,
+  useHotkeys,
+} from "@tanstack/react-hotkeys";
 import { useEffect, useState } from "react";
 
 import { AboutPane } from "@/components/settings-dialog/about-pane";
 import { AppearancePane } from "@/components/settings-dialog/appearance-pane";
+import { KeybindsPane } from "@/components/settings-dialog/keybinds-pane";
 import { StoragePane } from "@/components/settings-dialog/storage-pane";
 import { SyncingPane } from "@/components/settings-dialog/syncing-pane";
 import { useTheme } from "@/components/theme-provider";
@@ -47,6 +58,7 @@ import type { FileTarget } from "@/lib/editor-files";
 import { fileKey } from "@/lib/editor-files";
 import { exportDocx } from "@/lib/export-docx";
 import { exportPdf } from "@/lib/export-pdf";
+import { QUICK_SWITCH_IDS, toKeybind } from "@/lib/keybinds";
 import { useActiveBuffer, useBufferStore } from "@/stores/buffer-store";
 import { useFileAccessStore } from "@/stores/file-access-store";
 import { useSidebarStore } from "@/stores/sidebar-store";
@@ -58,6 +70,22 @@ type FileDialogState =
   | { kind: "new-folder"; parent: string }
   | { kind: "rename-folder"; path: string }
   | { kind: "delete-folder"; path: string };
+
+/** Saved files in sidebar order, leaving out those inside collapsed folders. */
+function visibleSavedFiles(
+  nodes: SavedTreeNode[],
+  openFolders: ReadonlySet<string>,
+): string[] {
+  return nodes.flatMap((node) => {
+    if (node.kind === "file") {
+      return [node.path];
+    }
+
+    return openFolders.has(node.path)
+      ? visibleSavedFiles(node.children, openFolders)
+      : [];
+  });
+}
 
 /** The sidebar: saved files, nested in their folders, followed by tracked external files. */
 export function AppSidebar() {
@@ -99,7 +127,10 @@ export function AppSidebar() {
   const sidebarWidth = useSidebarStore((state) => state.width);
   const setSidebarWidth = useSidebarStore((state) => state.setWidth);
   const { toggleTheme } = useTheme();
+  const { toggleSidebar } = useSidebar();
   const update = useUpdate();
+  const appHotkeys = useAppHotkeys();
+  const shownHints = useHotkeyHints();
 
   const activeBuffer = useActiveBuffer();
   const viewedImage = useBufferStore((state) => state.viewedImage);
@@ -134,7 +165,39 @@ export function AppSidebar() {
     return () => clearInterval(timer);
   }, []);
 
-  useSearchShortcut(() => setIsSearchOpen(true));
+  // The quick file switch numbers the files a user can see, top to bottom.
+  const visibleTargets: FileTarget[] = [
+    ...visibleSavedFiles(savedTree, new Set(openFolders)).map(
+      (name): FileTarget => ({ kind: "saved", name }),
+    ),
+    ...externalTargets,
+  ];
+
+  const quickSwitches = QUICK_SWITCH_IDS.flatMap((id, index) => {
+    const target = visibleTargets[index];
+
+    return target ? [{ id, target }] : [];
+  });
+
+  const quickSwitchIds = new Map(
+    quickSwitches.map(({ id, target }) => [fileKey(target), id]),
+  );
+
+  const shownHintIds = new Set(
+    shownHints.map((hint) => hint.options.appHotkeyId),
+  );
+
+  useHotkey(appHotkeys["file.search"], () => setIsSearchOpen(true));
+  useHotkey(appHotkeys["view.sidebar"], toggleSidebar);
+  useHotkey(appHotkeys["view.theme"], () =>
+    toggleTheme({ x: window.innerWidth / 2, y: window.innerHeight / 2 }),
+  );
+  useHotkeys(
+    quickSwitches.map(({ id, target }) => ({
+      hotkey: appHotkeys[id],
+      callback: () => void openTarget(target),
+    })),
+  );
 
   useEffect(() => {
     void runFileAction(
@@ -318,6 +381,16 @@ export function AppSidebar() {
   function renderFileItem(target: FileTarget) {
     const key = fileKey(target);
     const accessedMs = accessedAt[key];
+    const quickSwitchId = quickSwitchIds.get(key);
+
+    // Replaces the access time while the user holds the keybind's modifier.
+    const quickSwitchHotkey =
+      quickSwitchId === undefined ? null : appHotkeys[quickSwitchId];
+
+    const shortcut =
+      quickSwitchHotkey?.hotkey && shownHintIds.has(quickSwitchHotkey.id)
+        ? formatForDisplay(quickSwitchHotkey.hotkey)
+        : undefined;
 
     // An image in the viewer replaces the active buffer on screen.
     const isActive =
@@ -342,6 +415,7 @@ export function AppSidebar() {
             ? undefined
             : formatTimeAgo(accessedMs, nowMs)
         }
+        shortcut={shortcut}
         isExternal={target.kind === "external"}
         dragPath={target.kind === "saved" ? target.name : undefined}
         canExport={isTextFile(target.name)}
@@ -407,6 +481,7 @@ export function AppSidebar() {
           renderSettings={(trigger) => (
             <SettingsDialog
               appearancePane={<AppearancePane />}
+              keybindsPane={<KeybindsPane />}
               syncingPane={<SyncingPane />}
               storagePane={<StoragePane />}
               aboutPane={<AboutPane />}
@@ -417,6 +492,10 @@ export function AppSidebar() {
           onSearch={() => setIsSearchOpen(true)}
           onToggleTheme={toggleTheme}
           update={update}
+          keybinds={{
+            search: toKeybind(appHotkeys["file.search"].hotkey),
+            theme: toKeybind(appHotkeys["view.theme"].hotkey),
+          }}
         />
         <SidebarContent className="overflow-hidden">
           <SidebarFileList emptyMessage={emptyMessage}>

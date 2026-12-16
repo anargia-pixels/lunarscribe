@@ -1,6 +1,6 @@
 import { Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Hint } from "@lunarscribe/components/hint/hint";
+import { Hint, type Keybind } from "@lunarscribe/components/hint/hint";
 import { Button } from "@lunarscribe/components/ui/button";
 import { useEffect } from "react";
 
@@ -10,15 +10,27 @@ export type ThemeRevealOrigin = {
   y: number;
 };
 
-/** Flips between light and dark themes, revealing the new one from the toggle. */
+/**
+ * Flips between light and dark themes, revealing the new one from the toggle. It listens
+ * for Ctrl+D (⌘+D on macOS) unless `keybind` is given: then the app listens for its own
+ * keybind, and `null` means the user left it unassigned.
+ */
 export function DarkModeToggle({
   modKeyLabel,
   onToggle,
+  keybind,
 }: {
   modKeyLabel: string;
   onToggle: (origin: ThemeRevealOrigin) => void;
+  keybind?: Keybind | null;
 }) {
+  const hasAppKeybind = keybind !== undefined;
+
   useEffect(() => {
+    if (hasAppKeybind) {
+      return;
+    }
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         event.key === "d" &&
@@ -35,14 +47,19 @@ export function DarkModeToggle({
     window.addEventListener("keydown", handleKeyDown);
 
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onToggle]);
+  }, [hasAppKeybind, onToggle]);
 
   return (
-    <Hint label="Toggle theme" side="bottom" shortcut={[modKeyLabel, "D"]}>
+    <Hint
+      label="Toggle theme"
+      side="bottom"
+      shortcut={hasAppKeybind ? keybind?.keys : [modKeyLabel, "D"]}
+    >
       <Button
         variant="fluid"
         size="icon-sm"
         aria-label="Toggle theme"
+        aria-keyshortcuts={keybind?.aria}
         onClick={(event) => onToggle({ x: event.clientX, y: event.clientY })}
       >
         <HugeiconsIcon

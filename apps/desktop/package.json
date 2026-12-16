@@ -19,6 +19,7 @@
     "@hugeicons/core-free-icons": "catalog:",
     "@hugeicons/react": "catalog:",
     "@tanstack/pacer": "catalog:",
+    "@tanstack/react-hotkeys": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:"
   },

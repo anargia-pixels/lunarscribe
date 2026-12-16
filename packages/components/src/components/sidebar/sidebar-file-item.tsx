@@ -25,6 +25,7 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@lunarscribe/components/ui/context-menu";
+import { Kbd } from "@lunarscribe/components/ui/kbd";
 import {
   SidebarMenuAction,
   SidebarMenuBadge,
@@ -46,13 +47,15 @@ export type FileMoveTarget = { folder: string; label: string };
  * One sidebar entry with a menu shared by right-click and its action button. Menu items
  * whose callback is omitted are left out, so each app offers only what its platform can do.
  * `accessedLabel` sits at the right edge and gives way to the action button on hover;
- * sidebar-file-item.css styles it.
+ * sidebar-file-item.css styles it. `shortcut`, the label of a keybind that opens the file,
+ * takes its place while given.
  */
 export function SidebarFileItem({
   name,
   label,
   title,
   accessedLabel,
+  shortcut,
   isExternal,
   dragPath,
   canExport,
@@ -78,6 +81,7 @@ export function SidebarFileItem({
   label: string;
   title: string;
   accessedLabel?: string;
+  shortcut?: string;
   isExternal: boolean;
   /** Makes the item draggable onto folders; the saved file's path. */
   dragPath?: string;
@@ -133,7 +137,13 @@ export function SidebarFileItem({
           )}
           <span>{label}</span>
         </SidebarMenuButton>
-        {accessedLabel && <SidebarMenuBadge>{accessedLabel}</SidebarMenuBadge>}
+        {shortcut ? (
+          <SidebarMenuBadge>
+            <Kbd>{shortcut}</Kbd>
+          </SidebarMenuBadge>
+        ) : (
+          accessedLabel && <SidebarMenuBadge>{accessedLabel}</SidebarMenuBadge>
+        )}
         <SidebarMenuAction
           ref={actionRef}
           render={<Button variant="ghost" size="icon-xs" />}

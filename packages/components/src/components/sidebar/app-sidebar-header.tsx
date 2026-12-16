@@ -14,7 +14,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import type { ThemeRevealOrigin } from "@lunarscribe/components/darkmode-toggle/darkmode-toggle";
 import { DarkModeToggle } from "@lunarscribe/components/darkmode-toggle/darkmode-toggle";
 import { FluidHighlight } from "@lunarscribe/components/fluid-motion/fluid-motion";
-import { Hint } from "@lunarscribe/components/hint/hint";
+import { Hint, type Keybind } from "@lunarscribe/components/hint/hint";
 import { Button } from "@lunarscribe/components/ui/button";
 import { DialogTrigger } from "@lunarscribe/components/ui/dialog";
 import { Separator } from "@lunarscribe/components/ui/separator";
@@ -77,7 +77,8 @@ function UpdateButton({ update }: { update: SidebarUpdate }) {
  * trigger, so `renderSettings` wraps it in the app's settings window. Open file shows only
  * when `onOpenFile` is given, collapse folders when `onCollapseFolders` is given, and the
  * update button when `update` is given. Hovering the
- * logo shows `version` when it is given.
+ * logo shows `version` when it is given. With `keybinds`, the app listens for the search
+ * and theme keys itself and the hints show its keys; `null` means unassigned.
  */
 export function AppSidebarHeader({
   modKeyLabel,
@@ -91,6 +92,7 @@ export function AppSidebarHeader({
   onSearch,
   onToggleTheme,
   update,
+  keybinds,
 }: {
   modKeyLabel: string;
   version?: string;
@@ -103,7 +105,12 @@ export function AppSidebarHeader({
   onSearch: () => void;
   onToggleTheme: (origin: ThemeRevealOrigin) => void;
   update?: SidebarUpdate | null;
+  keybinds?: { search: Keybind | null; theme: Keybind | null };
 }) {
+  const searchKeybind: Keybind | null = keybinds
+    ? keybinds.search
+    : { keys: ["Ctrl", "E"], aria: "Control+E" };
+
   const logo = <h1 className="font-logo text-primary text-3xl">Lunarscribe</h1>;
 
   return (
@@ -164,12 +171,16 @@ export function AppSidebarHeader({
                 <HugeiconsIcon icon={FolderAddIcon} strokeWidth={2} />
               </Button>
             </Hint>
-            <Hint label="Search files" side="bottom" shortcut={["Ctrl", "E"]}>
+            <Hint
+              label="Search files"
+              side="bottom"
+              shortcut={searchKeybind?.keys}
+            >
               <Button
                 variant="fluid"
                 size="icon-sm"
                 aria-label="Search files"
-                aria-keyshortcuts="Control+E"
+                aria-keyshortcuts={searchKeybind?.aria}
                 aria-haspopup="dialog"
                 onClick={onSearch}
               >
@@ -207,6 +218,7 @@ export function AppSidebarHeader({
             <DarkModeToggle
               modKeyLabel={modKeyLabel}
               onToggle={onToggleTheme}
+              keybind={keybinds?.theme}
             />
             {update && <UpdateButton update={update} />}
           </div>

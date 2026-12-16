@@ -27,16 +27,18 @@ import {
 /**
  * Settings window filling 80% of the Lunarscribe window: the settings sidebar
  * beside the open section, under a bar naming that section with a close button.
- * The About section shows only when `aboutPane` is given.
+ * The Keybinds and About sections show only when their panes are given.
  */
 export function SettingsDialog({
   appearancePane,
+  keybindsPane,
   syncingPane,
   storagePane,
   aboutPane,
   children,
 }: {
   appearancePane: ReactNode;
+  keybindsPane?: ReactNode;
   syncingPane: ReactNode;
   storagePane: ReactNode;
   aboutPane?: ReactNode;
@@ -44,6 +46,7 @@ export function SettingsDialog({
 }) {
   const panes: Record<SettingsSection, ReactNode> = {
     appearances: appearancePane,
+    keybinds: keybindsPane,
     syncing: syncingPane,
     storage: storagePane,
     about: aboutPane,
@@ -64,6 +67,7 @@ export function SettingsDialog({
           <SettingsSidebar
             section={section}
             onSectionChange={setSection}
+            hasKeybinds={keybindsPane !== undefined}
             hasAbout={aboutPane !== undefined}
           />
           <div className="bg-background flex min-w-0 flex-1 flex-col">

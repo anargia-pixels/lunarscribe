@@ -1,28 +1,12 @@
-import { useEffect } from "react";
+import { useAppHotkeys, useHotkey } from "@tanstack/react-hotkeys";
 
 import { useSidebarStore } from "@/stores/sidebar-store";
 
-/** Ctrl+Alt+B (⌘+Alt+B on macOS) toggles the outline sidebar. */
+/** The outline keybind, Ctrl+Alt+B (⌘+Alt+B on macOS) by default, toggles the outline sidebar. */
 export function useOutlineShortcut() {
-  useEffect(() => {
-    const handleOutlineShortcut = (event: KeyboardEvent) => {
-      // Alt changes the typed key on macOS, so match the physical key.
-      if (
-        event.code !== "KeyB" ||
-        !(event.ctrlKey || event.metaKey) ||
-        !event.altKey ||
-        event.shiftKey ||
-        event.isComposing
-      ) {
-        return;
-      }
+  const appHotkeys = useAppHotkeys();
 
-      event.preventDefault();
-      useSidebarStore.getState().toggleOutline();
-    };
-
-    window.addEventListener("keydown", handleOutlineShortcut);
-
-    return () => window.removeEventListener("keydown", handleOutlineShortcut);
-  }, []);
+  useHotkey(appHotkeys["view.outline"], () =>
+    useSidebarStore.getState().toggleOutline(),
+  );
 }

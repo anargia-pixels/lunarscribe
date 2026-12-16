@@ -3,13 +3,14 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { $findMatchingParent } from "@lexical/utils";
 import { Kbd, KbdGroup } from "@lunarscribe/components/ui/kbd";
 import { Tooltip, TooltipContent } from "@lunarscribe/components/ui/tooltip";
+import { isUrlTarget } from "@lunarscribe/utils/images";
 import {
   $getNearestNodeFromDOMNode,
   IS_APPLE,
   type LexicalEditor,
   type NodeKey,
 } from "lexical";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { $getHeadingAnchors, goToHeading } from "../heading-anchors";
 
@@ -97,14 +98,75 @@ function restorePosition(
   }
 }
 
+/** Opens another file a relative link such as `notes/plan.md#goals` points to. */
+export type OpenFileLink = (path: string, section: string | null) => void;
+
+/** Whether a link as written is a path to a file rather than a web, mail or heading link. */
+function isFileLink(url: string) {
+  return !isUrlTarget(url) && !url.startsWith("#") && !url.includes("@");
+}
+
+/** Splits a relative link into its file path and its `#section`, if any. */
+function splitFileLink(url: string) {
+  const index = url.indexOf("#");
+
+  if (index === -1) {
+    return { path: url, section: null };
+  }
+
+  return { path: url.slice(0, index), section: url.slice(index + 1) || null };
+}
+
 /**
  * Opens a link on Ctrl+click (⌘+click on macOS) and hints at it on hover. A
- * `#slug` link jumps to the heading with that slug instead, and Back returns.
+ * `#slug` link jumps to the heading with that slug instead, and Back returns. A
+ * relative link to another file goes to `onOpenFileLink` when it is given.
+ * `readInitialSection` names a heading to jump to once the editor mounts, such as
+ * the `#section` of the link that opened this file.
  */
-export function LinkOpenPlugin() {
+export function LinkOpenPlugin({
+  onOpenFileLink,
+  readInitialSection,
+}: {
+  onOpenFileLink?: OpenFileLink;
+  readInitialSection?: () => string | null;
+}) {
   const [editor] = useLexicalComposerContext();
   const [hovered, setHovered] = useState<HTMLAnchorElement | null>(null);
   const [editorId] = useState(() => crypto.randomUUID());
+
+  const openFileLink = useEffectEvent((path: string, section: string | null) =>
+    onOpenFileLink?.(path, section),
+  );
+
+  const opensFileLinks = onOpenFileLink !== undefined;
+
+  const readSection = useEffectEvent(() => readInitialSection?.() ?? null);
+
+  // Waits two frames so the restored scroll position is applied before the jump.
+  useEffect(() => {
+    const section = readSection();
+
+    if (section === null) {
+      return;
+    }
+
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const key = editor.read(
+          () =>
+            $getHeadingAnchors().find((heading) => heading.slug === section)
+              ?.key,
+        );
+
+        if (key !== undefined) {
+          goToHeading(editor, key);
+        }
+      });
+    });
+
+    return () => cancelAnimationFrame(frame);
+  }, [editor]);
 
   useEffect(() => {
     const onPointerMove = (event: PointerEvent) =>
@@ -119,16 +181,25 @@ export function LinkOpenPlugin() {
         return;
       }
 
-      const url = editor.read(() => {
+      // Sanitizing adds `https://` to a relative path, so file links are read raw.
+      const { raw, url } = editor.read(() => {
         const node = $getNearestNodeFromDOMNode(anchor);
         const link = node && $findMatchingParent(node, $isLinkNode);
 
-        return $isLinkNode(link) ? link.sanitizeUrl(link.getURL()) : null;
+        return $isLinkNode(link)
+          ? { raw: link.getURL(), url: link.sanitizeUrl(link.getURL()) }
+          : { raw: null, url: null };
       });
 
       if (url?.startsWith("#")) {
         event.preventDefault();
         goToSection(editor, editorId, url.slice(1));
+      } else if (raw && opensFileLinks && isFileLink(raw)) {
+        event.preventDefault();
+
+        const { path, section } = splitFileLink(raw);
+
+        openFileLink(path, section);
       } else if (url) {
         event.preventDefault();
         // The desktop app hands new windows to the system browser.
@@ -159,7 +230,7 @@ export function LinkOpenPlugin() {
       unregister();
       controller.abort();
     };
-  }, [editor, editorId]);
+  }, [editor, editorId, opensFileLinks]);
 
   return (
     <Tooltip open={hovered !== null}>

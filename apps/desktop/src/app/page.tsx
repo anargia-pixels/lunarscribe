@@ -26,6 +26,7 @@ import {
   useEditorImages,
   useSavedImageSource,
 } from "@/components/use-editor-images";
+import { openFileLink, takeLinkedSection } from "@/lib/file-links";
 import { keybindKeys } from "@/lib/keybinds";
 import { useAppearanceStore } from "@/stores/appearance-store";
 import { bufferFileKey, useBufferStore } from "@/stores/buffer-store";
@@ -270,6 +271,10 @@ export default function Page() {
               }
             }}
             images={images}
+            onOpenFileLink={(path, section) =>
+              void openFileLink(buffer, path, section)
+            }
+            readInitialSection={() => takeLinkedSection(buffer)}
           />
         </EditorFileDropZone>
       )}

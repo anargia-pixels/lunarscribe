@@ -241,7 +241,8 @@ _Avoid_: key binding, hotkey (except in TanStack Hotkeys API names)
 
 **Quick file switch**:
 Holding Ctrl (⌘ on macOS) numbers the first nine files the sidebar shows, top to bottom,
-leaving out files in collapsed folders. Ctrl+1 to Ctrl+9 opens that file.
+leaving out files in collapsed folders. Ctrl+1 to Ctrl+9 opens that file. Its nine
+keybinds share one modifier, which the Keybinds section sets as "Open file by number".
 _Avoid_: file jump, tab switch
 
 **Theme**:

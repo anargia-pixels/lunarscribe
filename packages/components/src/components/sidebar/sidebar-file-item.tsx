@@ -138,7 +138,7 @@ export function SidebarFileItem({
           <span>{label}</span>
         </SidebarMenuButton>
         {shortcut ? (
-          <SidebarMenuBadge>
+          <SidebarMenuBadge data-sidebar-shortcut>
             <Kbd>{shortcut}</Kbd>
           </SidebarMenuBadge>
         ) : (

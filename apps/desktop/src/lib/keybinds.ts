@@ -23,39 +23,39 @@ export const appHotkeys = defineAppHotkeys({
   },
   "file.switch-1": {
     hotkey: "Mod+1",
-    meta: { name: "Open file 1", group: "Quick file switch" },
+    meta: { name: "Open file 1", group: "Files" },
   },
   "file.switch-2": {
     hotkey: "Mod+2",
-    meta: { name: "Open file 2", group: "Quick file switch" },
+    meta: { name: "Open file 2", group: "Files" },
   },
   "file.switch-3": {
     hotkey: "Mod+3",
-    meta: { name: "Open file 3", group: "Quick file switch" },
+    meta: { name: "Open file 3", group: "Files" },
   },
   "file.switch-4": {
     hotkey: "Mod+4",
-    meta: { name: "Open file 4", group: "Quick file switch" },
+    meta: { name: "Open file 4", group: "Files" },
   },
   "file.switch-5": {
     hotkey: "Mod+5",
-    meta: { name: "Open file 5", group: "Quick file switch" },
+    meta: { name: "Open file 5", group: "Files" },
   },
   "file.switch-6": {
     hotkey: "Mod+6",
-    meta: { name: "Open file 6", group: "Quick file switch" },
+    meta: { name: "Open file 6", group: "Files" },
   },
   "file.switch-7": {
     hotkey: "Mod+7",
-    meta: { name: "Open file 7", group: "Quick file switch" },
+    meta: { name: "Open file 7", group: "Files" },
   },
   "file.switch-8": {
     hotkey: "Mod+8",
-    meta: { name: "Open file 8", group: "Quick file switch" },
+    meta: { name: "Open file 8", group: "Files" },
   },
   "file.switch-9": {
     hotkey: "Mod+9",
-    meta: { name: "Open file 9", group: "Quick file switch" },
+    meta: { name: "Open file 9", group: "Files" },
   },
   "view.sidebar": {
     hotkey: "Mod+Shift+B",
@@ -121,4 +121,9 @@ export function toKeybind(hotkey: AppHotkeyBinding): Keybind | null {
   const aria = hotkey === null ? undefined : formatForAria(hotkey);
 
   return keys === undefined || aria === undefined ? null : { keys, aria };
+}
+
+/** Whether `id` names a keybind in the catalog, such as the id of a conflicting keybind. */
+export function isAppHotkeyId(id: string): id is AppHotkeyId {
+  return Object.hasOwn(appHotkeys, id);
 }

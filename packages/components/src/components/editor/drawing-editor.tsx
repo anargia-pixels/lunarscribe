@@ -19,23 +19,46 @@ export type DrawingEditorProps = {
   onChange: (scene: string) => void;
 };
 
+/** The canvas color Excalidraw saves when the user never picks one. */
+const DEFAULT_BACKGROUND = "#ffffff";
+
+/**
+ * A default canvas shows clear in the editor, so the app's background shows through
+ * in both themes. Excalidraw inverts a set color in dark mode, so a color could not
+ * match. A canvas color the user picked stays as is.
+ */
+const CLEAR_BACKGROUND = "transparent";
+
 /** Parses and validates a saved scene; an empty or unreadable one opens a blank canvas. */
-function parseScene(scene: string): ExcalidrawInitialDataState | null {
+function parseScene(scene: string): ExcalidrawInitialDataState {
+  const blank = { appState: { viewBackgroundColor: CLEAR_BACKGROUND } };
+
   if (!scene) {
-    return null;
+    return blank;
   }
 
   try {
     const data = JSON.parse(scene);
 
     // Saved collaborators are a plain object, but Excalidraw iterates them as a Map and crashes.
-    return restore(
+    const restored = restore(
       { ...data, appState: { ...data.appState, collaborators: undefined } },
       null,
       null,
     );
+
+    const background = restored.appState.viewBackgroundColor;
+
+    return {
+      ...restored,
+      appState: {
+        ...restored.appState,
+        viewBackgroundColor:
+          background === DEFAULT_BACKGROUND ? CLEAR_BACKGROUND : background,
+      },
+    };
   } catch {
-    return null;
+    return blank;
   }
 }
 
@@ -45,7 +68,7 @@ export function DrawingEditor({ scene, theme, onChange }: DrawingEditorProps) {
   const [initialData] = useState(() => parseScene(scene));
 
   const elementsVersion = useRef(
-    hashElementsVersion(initialData?.elements ?? []),
+    hashElementsVersion(initialData.elements ?? []),
   );
 
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -90,7 +113,7 @@ export function DrawingEditor({ scene, theme, onChange }: DrawingEditorProps) {
   }, [api]);
 
   return (
-    <div ref={wrapperRef} className="min-h-0 flex-1">
+    <div ref={wrapperRef} className="bg-background min-h-0 flex-1">
       <Excalidraw
         excalidrawAPI={setApi}
         initialData={initialData}
@@ -116,7 +139,21 @@ export function DrawingEditor({ scene, theme, onChange }: DrawingEditorProps) {
           }
 
           elementsVersion.current = version;
-          onChange(serializeAsJSON(elements, appState, files, "local"));
+
+          // The file keeps the default color, so exports and other apps see a white canvas.
+          const viewBackgroundColor =
+            appState.viewBackgroundColor === CLEAR_BACKGROUND
+              ? DEFAULT_BACKGROUND
+              : appState.viewBackgroundColor;
+
+          onChange(
+            serializeAsJSON(
+              elements,
+              { ...appState, viewBackgroundColor },
+              files,
+              "local",
+            ),
+          );
         }}
       />
     </div>

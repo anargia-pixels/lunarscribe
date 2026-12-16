@@ -7,6 +7,7 @@ import {
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { Hint } from "@lunarscribe/components/hint/hint";
 import { Badge } from "@lunarscribe/components/ui/badge";
 import { Button } from "@lunarscribe/components/ui/button";
 import { Checkbox } from "@lunarscribe/components/ui/checkbox";
@@ -18,6 +19,7 @@ import {
 } from "@lunarscribe/components/ui/dropdown-menu";
 import { Input } from "@lunarscribe/components/ui/input";
 import { Textarea } from "@lunarscribe/components/ui/textarea";
+import { cn } from "@lunarscribe/utils/cn";
 import { useState } from "react";
 
 import {
@@ -47,9 +49,18 @@ export function FrontmatterPanel({
 }) {
   const addProperty = () => onChange([...entries, createPropertyEntry()]);
 
+  // With no entries, the header stays out of the way until the pointer or focus reaches it.
+  const isEmpty = entries.length === 0;
+
   return (
     <section className="flex flex-col gap-2 pb-6">
-      <div className="flex items-center gap-1">
+      <div
+        className={cn(
+          "flex items-center gap-1 transition-opacity duration-150",
+          isEmpty &&
+            "opacity-0 focus-within:opacity-100 hover:opacity-100 pointer-coarse:opacity-100",
+        )}
+      >
         <div className="text-muted-foreground font-ui text-xs font-medium select-none">
           Frontmatter
         </div>
@@ -344,19 +355,18 @@ function PropertyTypeMenu({
   value: FrontmatterValue;
   onChange: (value: FrontmatterValue) => void;
 }) {
+  const current = PROPERTY_TYPES.find((type) => type.applies(value));
+  const label = `Value type: ${current?.label ?? "Text"}`;
+
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Frontmatter value type"
-          />
-        }
-      >
-        <HugeiconsIcon icon={TextFontIcon} strokeWidth={2} />
-      </DropdownMenuTrigger>
+      <Hint label={label}>
+        <DropdownMenuTrigger
+          render={<Button variant="ghost" size="icon-xs" aria-label={label} />}
+        >
+          <HugeiconsIcon icon={current?.icon ?? TextFontIcon} strokeWidth={2} />
+        </DropdownMenuTrigger>
+      </Hint>
       <DropdownMenuContent>
         {PROPERTY_TYPES.map((type) => (
           <DropdownMenuItem

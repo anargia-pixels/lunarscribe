@@ -39,6 +39,7 @@ import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 import { useSavedFileDrop } from "./saved-file-drag";
+import { handleRowKeys } from "./sidebar-file-list";
 
 import "./sidebar-file-item.css";
 
@@ -136,7 +137,11 @@ function SidebarFolderItem({
             render={
               <CollapsibleTrigger
                 render={
-                  <SidebarMenuButton className="h-auto" title={folder.path} />
+                  <SidebarMenuButton
+                    className="h-auto"
+                    title={folder.path}
+                    onKeyDown={handleRowKeys}
+                  />
                 }
               />
             }

@@ -1,20 +1,33 @@
 import { ActionDialog } from "@lunarscribe/components/action-dialog/action-dialog";
 import { useAsyncAction } from "@lunarscribe/components/hooks/use-async-action";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@lunarscribe/components/ui/field";
 import { Input } from "@lunarscribe/components/ui/input";
-import { Label } from "@lunarscribe/components/ui/label";
 import { useId, useState } from "react";
 
-/** Edits the name while keeping the extension, and reports failures without closing. */
+/** The file name a typed title saves as, and whether another file already has it. */
+export type RenameCheck = { fileName: string; isTaken: boolean };
+
+/**
+ * Edits the name while keeping the extension, and reports failures without closing.
+ * With `check`, it shows the file name the title saves as, and blocks a taken name.
+ */
 export function RenameFileDialog({
   name,
   initialTitle,
   onClose,
   onRename,
+  check,
 }: {
   name: string;
   initialTitle: string;
   onClose: () => void;
   onRename: (title: string) => Promise<void>;
+  check?: (title: string) => RenameCheck | null;
 }) {
   const [title, setTitle] = useState(initialTitle);
 
@@ -23,6 +36,10 @@ export function RenameFileDialog({
   );
 
   const inputId = useId();
+  const hintId = useId();
+  const trimmed = title.trim();
+  const result = trimmed && check ? check(trimmed) : null;
+  const isTaken = result?.isTaken ?? false;
 
   return (
     <ActionDialog
@@ -37,25 +54,37 @@ export function RenameFileDialog({
       confirmLabel="Rename"
       pending={isPending}
       error={error}
-      disabled={!title.trim()}
+      disabled={!trimmed || isTaken}
       onConfirm={() =>
         void run(async () => {
-          await onRename(title.trim());
+          await onRename(trimmed);
           onClose();
         })
       }
     >
-      <div className="grid gap-2">
-        <Label htmlFor={inputId}>Name</Label>
+      <Field data-invalid={isTaken || undefined}>
+        <FieldLabel htmlFor={inputId}>Name</FieldLabel>
         <Input
           id={inputId}
           value={title}
           disabled={isPending}
+          aria-invalid={isTaken || undefined}
+          aria-describedby={result ? hintId : undefined}
           onChange={(event) => setTitle(event.target.value)}
           onFocus={(event) => event.target.select()}
           required
         />
-      </div>
+        {result &&
+          (isTaken ? (
+            <FieldError id={hintId}>
+              A file named “{result.fileName}” is already in this folder.
+            </FieldError>
+          ) : (
+            <FieldDescription id={hintId}>
+              Saves as <code>{result.fileName}</code>
+            </FieldDescription>
+          ))}
+      </Field>
     </ActionDialog>
   );
 }

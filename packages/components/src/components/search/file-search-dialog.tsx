@@ -27,6 +27,9 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { SearchHighlight } from "./search-highlight";
 
+/** The row that switches a name search with no results to a content search. */
+const SEARCH_CONTENT_KEY = "search-content";
+
 /** Most matches the dialog lists. */
 const MAX_RESULTS = 10;
 
@@ -65,6 +68,17 @@ function isFuzzyMatch(name: string, query: string) {
   }
 
   return true;
+}
+
+/**
+ * Whether `name` fits every word of `query`: each word's characters appear in order. It
+ * drops loose matches the search backend allows, such as letters out of order.
+ */
+function matchesQuery(name: string, query: string) {
+  return query
+    .trim()
+    .split(/\s+/u)
+    .every((word) => isFuzzyMatch(name, word));
 }
 
 /** A listed result: a saved file match or a tracked external file. */
@@ -123,13 +137,25 @@ function savedResults(
   }));
 }
 
+/** Saved file matches for `query`; name matches must fit every word of it. */
+function filteredSavedResults(
+  search: FileSearchState,
+  lastOpenedAt: (name: string) => number | undefined,
+) {
+  const results = savedResults(search.matches, lastOpenedAt);
+
+  return search.isContentSearch
+    ? results
+    : results.filter((result) => matchesQuery(result.name, search.query));
+}
+
 /** External files whose names fuzzily match `query`; every file when it is empty. */
 function externalResults(
   files: readonly ExternalSearchFile[],
   query: string,
 ): FileSearchResult[] {
   return files.flatMap((file) =>
-    isFuzzyMatch(file.name, query.trim())
+    matchesQuery(file.name, query)
       ? [
           {
             key: `external:${file.key}`,
@@ -200,7 +226,7 @@ export function FileSearchDialog({
   const matches = search
     ? rankResults(
         [
-          ...savedResults(search.matches, lastOpenedAt),
+          ...filteredSavedResults(search, lastOpenedAt),
           ...(search.isContentSearch
             ? []
             : externalResults(externalFiles, search.query)),
@@ -218,7 +244,28 @@ export function FileSearchDialog({
     emptyMessage = "Searching…";
   } else if (searchError) {
     emptyMessage = "Search unavailable";
+  } else if (isContentSearch && query.trim()) {
+    emptyMessage = "No file contains this text";
   }
+
+  // A name search that finds nothing offers to look inside the files instead.
+  const showContentOffer =
+    !isSearching &&
+    !searchError &&
+    !isContentSearch &&
+    query.trim() !== "" &&
+    matches.length === 0;
+
+  // The first row stays selected as results change, so Enter opens it.
+  const [selectedKey, setSelectedKey] = useState("");
+
+  const rowKeys = showContentOffer
+    ? [SEARCH_CONTENT_KEY]
+    : matches.map((match) => match.key);
+
+  const activeKey = rowKeys.includes(selectedKey)
+    ? selectedKey
+    : (rowKeys[0] ?? "");
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -275,7 +322,12 @@ export function FileSearchDialog({
         <DialogDescription className="sr-only">
           {scopeDescription}
         </DialogDescription>
-        <Command className="min-h-0" shouldFilter={false}>
+        <Command
+          className="min-h-0"
+          shouldFilter={false}
+          value={activeKey}
+          onValueChange={setSelectedKey}
+        >
           <div className="flex shrink-0 items-end gap-1 p-1">
             <div className="min-w-0 flex-1">
               <CommandInput
@@ -329,6 +381,19 @@ export function FileSearchDialog({
             aria-busy={isSearching}
           >
             <CommandEmpty aria-live="polite">{emptyMessage}</CommandEmpty>
+            {showContentOffer && (
+              <CommandGroup heading="No matching file names">
+                <CommandItem
+                  value={SEARCH_CONTENT_KEY}
+                  onSelect={() => setIsContentSearch(true)}
+                >
+                  <HugeiconsIcon icon={TextSearchIcon} strokeWidth={2} />
+                  <span className="min-w-0 flex-1 truncate">
+                    Search inside files for “{query.trim()}”
+                  </span>
+                </CommandItem>
+              </CommandGroup>
+            )}
             <CommandGroup>
               {matches.map((match) => (
                 <CommandItem

@@ -95,6 +95,11 @@
   font-family: var(--font-ui);
 }
 
+/* The canvas hint ("Click to start a multi-point line") is too faint by default. */
+:root .excalidraw .HintViewer {
+  color: var(--muted-foreground);
+}
+
 /* Tooltips are portalled outside the drawing editor. */
 :root .excalidraw-tooltip {
   --ui-font: var(--font-ui);

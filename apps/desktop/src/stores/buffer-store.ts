@@ -62,6 +62,16 @@ export type BufferStore = {
   applySyncedFiles: (changes: SyncedFileChange[]) => string[];
   /** Loads markdown another program wrote; returns false when pending edits were kept instead. */
   applyWatchedFile: (change: WatchedFileChange) => boolean;
+  /**
+   * Settles a change `applyWatchedFile` kept pending edits over: "file" loads the
+   * file's text and drops the edits; "buffer" keeps the edits and saves them over it.
+   */
+  resolveWatchedFile: (
+    change: WatchedFileChange,
+    keep: "file" | "buffer",
+  ) => void;
+  /** Lets a buffer save again after its question was dismissed without a choice. */
+  releaseWatchedFile: (change: WatchedFileChange) => void;
   renameBuffer: (id: string, title: string) => void;
   setContent: (id: string, content: string) => void;
   saveActiveBuffer: () => Promise<string>;
@@ -259,6 +269,15 @@ function findFileBuffer(target: FileTarget) {
   );
 }
 
+/** The open buffer behind a watched file, if any. */
+function findWatchedBuffer(buffers: TextBuffer[], change: WatchedFileChange) {
+  return buffers.find((buffer) =>
+    change.kind === "saved"
+      ? buffer.fileName === change.name
+      : buffer.externalPath === change.path,
+  );
+}
+
 const FILE_OPERATION_POLICIES = {
   renameSaved: { save: "keep", close: false },
   renameExternal: { save: "flush", close: false },
@@ -417,11 +436,7 @@ export const useBufferStore = create<BufferStore>()(
       },
 
       applyWatchedFile: (change) => {
-        const buffer = get().buffers.find((candidate) =>
-          change.kind === "saved"
-            ? candidate.fileName === change.name
-            : candidate.externalPath === change.path,
-        );
+        const buffer = findWatchedBuffer(get().buffers, change);
 
         // Lunarscribe's own saves come back through the watcher too.
         if (!buffer || change.content === buffer.savedContent) {
@@ -429,6 +444,9 @@ export const useBufferStore = create<BufferStore>()(
         }
 
         if (buffer.content !== buffer.savedContent) {
+          // Saving now would overwrite or fail against the new file; the user picks a version first.
+          bufferFileWrites.holdSaves(buffer.id);
+
           return false;
         }
 
@@ -447,6 +465,44 @@ export const useBufferStore = create<BufferStore>()(
         }));
 
         return true;
+      },
+
+      releaseWatchedFile: (change) => {
+        const buffer = findWatchedBuffer(get().buffers, change);
+
+        if (buffer) {
+          bufferFileWrites.releaseSaves(buffer.id);
+        }
+      },
+
+      resolveWatchedFile: (change, keep) => {
+        const buffer = findWatchedBuffer(get().buffers, change);
+
+        if (!buffer) {
+          return;
+        }
+
+        bufferFileWrites.releaseSaves(buffer.id);
+        bufferFileWrites.discardSaveTimer(buffer.id);
+        set((state) => ({
+          buffers: state.buffers.map((candidate) =>
+            candidate.id === buffer.id
+              ? {
+                  ...candidate,
+                  // The file's text becomes the saved base, so the next save replaces it.
+                  savedContent: change.content,
+                  ...(keep === "file" && {
+                    content: change.content,
+                    syncRevision: candidate.syncRevision + 1,
+                  }),
+                }
+              : candidate,
+          ),
+        }));
+
+        if (keep === "buffer") {
+          bufferFileWrites.scheduleSave(buffer.id);
+        }
       },
 
       renameBuffer: (id, rawTitle) => {

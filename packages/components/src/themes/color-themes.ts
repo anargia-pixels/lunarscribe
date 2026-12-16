@@ -61,7 +61,8 @@ export type ColorTheme = {
   id: string;
   label: string;
   light: ColorPalette;
-  dark: ColorPalette;
+  /** Unset when the default dark colors in globals.css already are this theme. */
+  dark?: ColorPalette;
 };
 
 // Catalog
@@ -941,50 +942,6 @@ export const COLOR_THEMES = [
       "sidebar-accent-foreground": "#ffffff",
       "sidebar-border": "#bcc0cc",
       "sidebar-ring": "#8839ef",
-    },
-    dark: {
-      background: "#181825",
-      foreground: "#cdd6f4",
-      card: "#1e1e2e",
-      "card-foreground": "#cdd6f4",
-      popover: "#45475a",
-      "popover-foreground": "#cdd6f4",
-      primary: "#cba6f7",
-      "primary-foreground": "#1e1e2e",
-      secondary: "#585b70",
-      "secondary-foreground": "#cdd6f4",
-      muted: "#292c3c",
-      "muted-foreground": "#a6adc8",
-      accent: "#89dceb",
-      "accent-foreground": "#1e1e2e",
-      destructive: "#f38ba8",
-      "destructive-foreground": "#1e1e2e",
-      border: "#313244",
-      input: "#313244",
-      ring: "#cba6f7",
-      "heading-1": "#89dceb",
-      "heading-2": "#fab387",
-      "heading-3": "#a6e3a1",
-      "syntax-comment": "#a6adc8",
-      "syntax-keyword": "#cba6f7",
-      "syntax-string": "#a6e3a1",
-      "syntax-number": "#fab387",
-      "syntax-function": "#89dceb",
-      "syntax-type": "#f5e0dc",
-      "syntax-operator": "#cdd6f4",
-      "chart-1": "#cba6f7",
-      "chart-2": "#89dceb",
-      "chart-3": "#a6e3a1",
-      "chart-4": "#fab387",
-      "chart-5": "#f5e0dc",
-      sidebar: "#11111b",
-      "sidebar-foreground": "#cdd6f4",
-      "sidebar-primary": "#cba6f7",
-      "sidebar-primary-foreground": "#1e1e2e",
-      "sidebar-accent": "#89dceb",
-      "sidebar-accent-foreground": "#1e1e2e",
-      "sidebar-border": "#45475a",
-      "sidebar-ring": "#cba6f7",
     },
   },
   {

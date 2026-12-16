@@ -20,6 +20,19 @@ export function createBufferFileWrites(store: StoreApi<BufferStore>) {
 
   type SaveMode = "automatic" | "manual";
 
+  /** Buffers whose file another program changed; nothing saves them until the user picks a version. */
+  const heldIds = new Set<string>();
+
+  /** Stops saves for a buffer and drops its pending autosave. */
+  function holdSaves(id: string) {
+    heldIds.add(id);
+    discardSaveTimer(id);
+  }
+
+  function releaseSaves(id: string) {
+    heldIds.delete(id);
+  }
+
   /** Buffer identity remains stable after either kind of rename. */
   function queueBufferWrite<T>(id: string, operation: () => Promise<T>) {
     return queueOperation(id, operation);
@@ -44,6 +57,12 @@ export function createBufferFileWrites(store: StoreApi<BufferStore>) {
 
     if (!buffer) {
       return { status: "closed" };
+    }
+
+    if (heldIds.has(id)) {
+      throw new Error(
+        "The file changed outside Lunarscribe. Pick which version to keep first.",
+      );
     }
 
     if (buffer.externalPath) {
@@ -110,6 +129,10 @@ export function createBufferFileWrites(store: StoreApi<BufferStore>) {
 
   /** Restarts the buffer's 2s save timer. */
   function scheduleSave(id: string) {
+    if (heldIds.has(id)) {
+      return;
+    }
+
     const debouncer =
       saveDebouncers.get(id) ??
       new Debouncer(
@@ -147,5 +170,7 @@ export function createBufferFileWrites(store: StoreApi<BufferStore>) {
     saveBufferNow,
     scheduleSave,
     discardSaveTimer,
+    holdSaves,
+    releaseSaves,
   };
 }

@@ -34,6 +34,26 @@ function extensionOf(name: string) {
   );
 }
 
+/**
+ * Moves a file or folder to the system trash, so a delete can be undone there. A path
+ * that is already gone counts as deleted. When the system has no trash, the delete
+ * fails rather than erasing the file.
+ */
+async function moveToTrash(path: string) {
+  if (!existsSync(path)) {
+    return;
+  }
+
+  try {
+    await shell.trashItem(path);
+  } catch (error) {
+    throw new Error(
+      "The system trash is not available, so nothing was deleted.",
+      { cause: error },
+    );
+  }
+}
+
 /** Saves buffers as `<folder>/<title><extension>` in Documents/lunarscribe and tells windows when it changes. */
 export function registerDocumentsFolder() {
   const queueFileOperation = createOperationQueue();
@@ -180,7 +200,7 @@ export function registerDocumentsFolder() {
     }),
   );
   ipcMain.handle("files:delete", (_event, name: string) =>
-    queueFileOperation(folder, () => rm(pathOf(name), { force: true })),
+    queueFileOperation(folder, () => moveToTrash(pathOf(name))),
   );
   ipcMain.handle("folders:create", (_event, parent: string, input: string) =>
     queueFileOperation(folder, async () => {
@@ -211,9 +231,7 @@ export function registerDocumentsFolder() {
     }),
   );
   ipcMain.handle("folders:delete", (_event, path: string) =>
-    queueFileOperation(folder, () =>
-      rm(pathOf(path), { recursive: true, force: true }),
-    ),
+    queueFileOperation(folder, () => moveToTrash(pathOf(path))),
   );
 
   const notify = new Debouncer(

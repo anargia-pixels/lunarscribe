@@ -92,6 +92,15 @@ declare module "@tanstack/react-hotkeys" {
   }
 }
 
+/**
+ * Options for view keybinds whose keys the drawing editor also uses, such as Ctrl+D to
+ * duplicate and Ctrl and +, - or 0 to zoom the canvas. While focus is in a drawing,
+ * these keybinds stand aside, so the drawing editor gets its keys.
+ */
+export const YIELD_TO_DRAWING = {
+  enabled: () => document.activeElement?.closest(".excalidraw") === null,
+};
+
 /** The quick file switch keybinds, one for each of the first nine files in the sidebar. */
 export const QUICK_SWITCH_IDS: readonly AppHotkeyId[] = [
   "file.switch-1",

@@ -110,6 +110,7 @@ export default function Page() {
   const theme = useAppearanceStore((state) => state.theme);
   const setOutline = useSidebarStore((state) => state.setOutline);
   const toggleOutline = useSidebarStore((state) => state.toggleOutline);
+  const setRenamingActive = useSidebarStore((state) => state.setRenamingActive);
   const appHotkeys = useAppHotkeys();
 
   const showEditorToolbar = useAppearanceStore(
@@ -192,13 +193,17 @@ export default function Page() {
           >
             <SidebarTrigger className="absolute left-3" />
           </Hint>
-          <span
-            aria-label="File path"
-            title={filePath}
-            className="max-w-3xl min-w-0 truncate text-center"
-          >
-            {filePath}
-          </span>
+          <Hint label="Rename file" side="bottom">
+            <Button
+              variant="ghost"
+              size="xs"
+              aria-label={`Rename ${filePath}`}
+              className="max-w-3xl min-w-0"
+              onClick={() => setRenamingActive(true)}
+            >
+              <span className="truncate font-normal">{filePath}</span>
+            </Button>
+          </Hint>
           <output className="text-muted-foreground ml-1 shrink-0">
             {viewedImage === null && buffer.fileName && !buffer.externalPath
               ? syncMessage(isSyncing, hasSyncedSuccessfully)

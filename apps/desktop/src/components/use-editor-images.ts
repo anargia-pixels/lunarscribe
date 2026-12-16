@@ -6,14 +6,7 @@ import { toast } from "@lunarscribe/components/ui/toast";
 import { useEffect, useMemo, useState } from "react";
 
 import type { ImageNote } from "@/lib/images";
-
-/** Electron prefixes main-process errors with the IPC channel; keep the message. */
-function withoutIpcPrefix(message: string) {
-  return message.replace(
-    /^Error invoking remote method '[^']+': (?:Error: )?/u,
-    "",
-  );
-}
+import { withoutIpcPrefix } from "@/lib/ipc-errors";
 
 /** Image access for one markdown note, without the documents folder change listener. */
 export function createEditorImages(

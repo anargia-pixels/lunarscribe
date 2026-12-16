@@ -25,6 +25,7 @@ import type {
   FileTarget,
   WatchedFileChange,
 } from "@/lib/editor-files";
+import { rethrowWithoutIpcPrefix } from "@/lib/ipc-errors";
 import { useFileAccessStore } from "@/stores/file-access-store";
 import { createBufferFileWrites } from "@/stores/file-writes";
 
@@ -674,10 +675,9 @@ export const useBufferStore = create<BufferStore>()(
           { kind: "saved", name },
           FILE_OPERATION_POLICIES.delete,
           async (buffer) => {
-            await window.lunarscribe.deleteFile(
-              buffer?.fileName ?? name,
-              permanent,
-            );
+            await window.lunarscribe
+              .deleteFile(buffer?.fileName ?? name, permanent)
+              .catch(rethrowWithoutIpcPrefix);
             useFileAccessStore
               .getState()
               .forgetScrollTops([
@@ -789,7 +789,9 @@ export const useBufferStore = create<BufferStore>()(
             bufferFileWrites.discardSaveTimer(buffer.id);
           }
 
-          await window.lunarscribe.deleteFolder(path, permanent);
+          await window.lunarscribe
+            .deleteFolder(path, permanent)
+            .catch(rethrowWithoutIpcPrefix);
           useFileAccessStore
             .getState()
             .forgetScrollTops(

@@ -160,19 +160,20 @@ export default function EditorPage() {
         : `lunarscribe / ${fileName}`;
 
   return (
-    <div className="flex h-svh flex-col" {...THEME_CSS_HOOKS.editorArea}>
+    <div className="flex h-dvh flex-col" {...THEME_CSS_HOOKS.editorArea}>
       {/* Hover waits 800ms; moving to a neighbour within 300ms opens it instantly. */}
       <TooltipProvider delay={800} timeout={300}>
         <header
           className="relative flex h-10 shrink-0 items-center justify-center px-12 text-xs select-none"
           {...THEME_CSS_HOOKS.editorHeader}
         >
+          {/* Pinned to the window, so it stays put as the sidebar opens and closes. */}
           <Hint
             label="Toggle sidebar"
             side="bottom"
             shortcut={[MOD_KEY_LABEL, "⇧", "B"]}
           >
-            <SidebarTrigger className="absolute left-3" />
+            <SidebarTrigger className="fixed top-1.5 left-3 z-20" />
           </Hint>
           <span
             aria-label="File path"

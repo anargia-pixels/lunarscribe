@@ -18,7 +18,10 @@ import { Hint, type Keybind } from "@lunarscribe/components/hint/hint";
 import { Button } from "@lunarscribe/components/ui/button";
 import { DialogTrigger } from "@lunarscribe/components/ui/dialog";
 import { Separator } from "@lunarscribe/components/ui/separator";
-import { SidebarHeader } from "@lunarscribe/components/ui/sidebar";
+import {
+  SidebarHeader,
+  SidebarTrigger,
+} from "@lunarscribe/components/ui/sidebar";
 import { TooltipProvider } from "@lunarscribe/components/ui/tooltip";
 import type { ReactNode } from "react";
 
@@ -111,14 +114,22 @@ export function AppSidebarHeader({
     ? keybinds.search
     : { keys: ["Ctrl", "E"], aria: "Control+E" };
 
-  const logo = <h1 className="font-logo text-primary text-3xl">Lunarscribe</h1>;
+  const logo = (
+    <h1 className="font-logo text-primary text-2xl @[14.5rem]:text-3xl">
+      Lunarscribe
+    </h1>
+  );
 
   return (
     // Hover waits 800ms; moving to a neighbour within 300ms opens it instantly.
     <TooltipProvider delay={800} timeout={300}>
-      <SidebarHeader data-app-sidebar-header>
-        <div>
-          <div className="flex h-8 shrink-0 items-center justify-center gap-2 px-3">
+      <SidebarHeader data-app-sidebar-header className="relative">
+        {/* The phone sidebar covers the editor's trigger, so it shows its own in the same spot. */}
+        <SidebarTrigger className="absolute top-1.5 left-3 md:hidden" />
+        {/* Lifts the logo row to center it on the 40px editor header row. */}
+        <div className="-mt-1">
+          {/* The left padding clears the sidebar trigger; narrow sidebars take a smaller logo. */}
+          <div className="@container flex h-8 shrink-0 items-center gap-2 pr-2 pl-11">
             {version ? (
               <Hint label={`Version ${version}`} side="bottom">
                 {logo}

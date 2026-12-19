@@ -187,12 +187,13 @@ export default function Page() {
           className="relative flex h-10 shrink-0 items-center justify-center px-12 text-xs select-none"
           {...THEME_CSS_HOOKS.editorHeader}
         >
+          {/* Pinned to the window, so it stays put as the sidebar opens and closes. */}
           <Hint
             label="Toggle sidebar"
             side="bottom"
             shortcut={keybindKeys(appHotkeys["view.sidebar"].hotkey)}
           >
-            <SidebarTrigger className="absolute left-3" />
+            <SidebarTrigger className="fixed top-1.5 left-3 z-20" />
           </Hint>
           <Hint label="Rename file" side="bottom">
             <Button

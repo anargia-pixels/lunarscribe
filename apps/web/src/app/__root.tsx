@@ -18,7 +18,9 @@ export const Route = createRootRoute({
       },
       {
         name: "viewport",
-        content: "width=device-width, initial-scale=1",
+        // The phone keyboard shrinks the layout, so the editor's dvh height stays above it.
+        content:
+          "width=device-width, initial-scale=1, interactive-widget=resizes-content",
       },
       {
         title: "Lunarscribe",

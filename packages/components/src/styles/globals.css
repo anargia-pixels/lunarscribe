@@ -608,6 +608,27 @@ html [data-slot="sidebar-wrapper"][data-nested-sidebar]::after {
     background-color: var(--foreground);
   }
 
+  /* Phones: no gray flash over tapped controls, and no font inflation in landscape.
+     Buttons give their own press feedback instead of the flash. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* The editor shell owns its scrolling, so a pull at the top must not reload the page
+     or bounce the whole window. Scrolling pages such as the landing page keep both. */
+  html:has([data-slot="sidebar-wrapper"]),
+  html:has([data-slot="sidebar-wrapper"]) body {
+    overscroll-behavior: none;
+  }
+
+  /* Taps fire at once instead of waiting to see if a double-tap zoom follows. */
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
   body {
     @apply bg-background text-foreground font-ui tracking-normal antialiased;
   }

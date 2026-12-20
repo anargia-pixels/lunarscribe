@@ -34,6 +34,13 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => ({
   android: {
     package: "com.lunarscribe.app",
     softwareKeyboardLayoutMode: "resize",
+    // The moon on the icon's own dark background. Without it, Android shrinks the
+    // square icon onto a white circle.
+    adaptiveIcon: {
+      foregroundImage: "./assets/icon/adaptive-foreground.png",
+      monochromeImage: "./assets/icon/adaptive-monochrome.png",
+      backgroundColor: "#181825",
+    },
   },
   scheme: [
     "lunarscribe",
@@ -66,7 +73,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => ({
   updates: {
     url: `https://${names.updatesDomain}/manifest`, // see apps/update-server
     checkAutomatically: "ON_LOAD",
-    fallbackToCacheTimeout: 0, // start at once; a new update applies on the next cold start
+    fallbackToCacheTimeout: 0, // start at once; the file list offers a restart once an update is ready
     codeSigningCertificate: codeSigning.certificate,
     codeSigningMetadata: { keyid: codeSigning.keyid, alg: "rsa-v1_5-sha256" },
   },

@@ -22,8 +22,19 @@ import {
 } from "@lunarscribe/components/ui/sheet";
 import { SidebarProvider } from "@lunarscribe/components/ui/sidebar";
 import { Toggle } from "@lunarscribe/components/ui/toggle";
-import { FORMAT_TEXT_COMMAND, REDO_COMMAND, UNDO_COMMAND } from "lexical";
-import { type MouseEvent, useEffect, useState } from "react";
+import {
+  $getRoot,
+  FORMAT_TEXT_COMMAND,
+  REDO_COMMAND,
+  UNDO_COMMAND,
+} from "lexical";
+import {
+  type MouseEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
 import { createMarkdownExtension } from "./markdown-config";
 import { EditorContextMenuPlugin } from "./plugins/editor-context-menu-plugin";
@@ -78,6 +89,43 @@ function ViewOnlyToggle() {
       <HugeiconsIcon icon={ViewIcon} strokeWidth={2} />
     </Toggle>
   );
+}
+
+/**
+ * Reports each switch of view only, and turns view only on each time the page is
+ * shown again with text in it, so a tap to scroll does not raise the keyboard. An
+ * empty buffer stays open for writing.
+ */
+function ViewOnlyPlugin({
+  isShown,
+  onViewOnlyChange,
+}: {
+  isShown: boolean;
+  onViewOnlyChange: (viewOnly: boolean) => void;
+}) {
+  const [editor] = useLexicalComposerContext();
+  const report = useEffectEvent(onViewOnlyChange);
+  const wasShown = useRef(isShown);
+
+  useEffect(
+    () => editor.registerEditableListener((isEditable) => report(!isEditable)),
+    [editor],
+  );
+
+  useEffect(() => {
+    const isReshown = isShown && !wasShown.current;
+
+    wasShown.current = isShown;
+
+    if (
+      isReshown &&
+      !editor.read(() => $getRoot().getTextContent().trim() === "")
+    ) {
+      editor.setEditable(false);
+    }
+  }, [editor, isShown]);
+
+  return null;
 }
 
 /**
@@ -237,7 +285,7 @@ function ScrollCaretIntoViewPlugin() {
   return null;
 }
 
-/** The outline in a sheet from the left; picking a heading closes it and jumps there. */
+/** The outline in a sheet from the right, beside its trigger; picking a heading closes it and jumps there. */
 function OutlineSheetPlugin({
   open,
   onOpenChange,
@@ -251,7 +299,7 @@ function OutlineSheetPlugin({
     <>
       <HeadingOutlinePlugin onChange={setOutline} />
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="left">
+        <SheetContent side="right">
           <SheetHeader>
             <SheetTitle>Outline</SheetTitle>
           </SheetHeader>
@@ -284,7 +332,9 @@ function OutlineSheetPlugin({
  * editor replaces, and docks a touch toolbar under the document. Loads `markdown`
  * once on mount (remount via `key` to load a different buffer) and reports markdown
  * once typing pauses, or at once when the page hides or the editor loses focus. The app owns whether the outline sheet is open. `images`
- * resolves embedded image files; pass a stable object.
+ * resolves embedded image files; pass a stable object. `viewOnly` sets the mode it
+ * opens in. With `onViewOnlyChange`, which reports each switch, the editor also turns
+ * view only on when `isShown` turns true and the buffer has text.
  */
 export function MarkdownMobileEditor({
   markdown,
@@ -292,14 +342,22 @@ export function MarkdownMobileEditor({
   isOutlineOpen,
   onOutlineOpenChange,
   images,
+  viewOnly = false,
+  onViewOnlyChange,
+  isShown = true,
 }: {
   markdown: string;
   onChange: (markdown: string) => void;
   isOutlineOpen: boolean;
   onOutlineOpenChange: (open: boolean) => void;
   images?: EditorImages;
+  viewOnly?: boolean;
+  onViewOnlyChange?: (viewOnly: boolean) => void;
+  isShown?: boolean;
 }) {
-  const [extension] = useState(() => createMarkdownExtension(markdown));
+  const [extension] = useState(() =>
+    createMarkdownExtension(markdown, !viewOnly),
+  );
 
   return (
     // Outside the composer: it renders node decorators, such as images, beside its
@@ -336,6 +394,12 @@ export function MarkdownMobileEditor({
         <MermaidPlugin />
         <MarkdownShortcutPlugin />
         <MarkdownChangePlugin onChange={onChange} />
+        {onViewOnlyChange && (
+          <ViewOnlyPlugin
+            isShown={isShown}
+            onViewOnlyChange={onViewOnlyChange}
+          />
+        )}
         <OutlineSheetPlugin
           open={isOutlineOpen}
           onOpenChange={onOutlineOpenChange}

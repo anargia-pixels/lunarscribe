@@ -34,6 +34,7 @@ import { MoveFileDialog } from "@/components/move-file-dialog";
 import { PressableButton } from "@/components/pressable-button";
 import { RenameFileDialog } from "@/components/rename-file-dialog";
 import { SyncAlert } from "@/components/sync-alert";
+import { UpdateReadyAlert } from "@/components/update-ready-alert";
 import { searchFiles } from "@/lib/documents-folder";
 import { rowEntering, rowLayout } from "@/lib/motion";
 import { useActiveBuffer, useBufferStore } from "@/stores/buffer-store";
@@ -276,6 +277,7 @@ export default function FilesScreen() {
       </View>
       <FileErrorAlert />
       <SyncAlert />
+      <UpdateReadyAlert />
       <ScrollView contentContainerClassName="gap-2 px-4 pb-8">
         {rows.length > 0 ? (
           // Rows already there when the list appears do not animate in.

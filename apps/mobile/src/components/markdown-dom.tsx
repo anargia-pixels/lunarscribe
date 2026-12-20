@@ -41,6 +41,30 @@ function cachedImage(
   return source;
 }
 
+// View only per buffer. A buffer opens in view only, so a tap to scroll does not
+// raise the keyboard; an empty one opens for writing. A sync reload of the same
+// buffer keeps the mode the reader chose. The editor itself turns view only back on
+// when the page is shown again.
+let viewOnlyBuffer = "";
+
+let isViewOnly = true;
+
+function startsViewOnly(contentKey: string, content: string) {
+  // `contentKey` is the buffer id, then its sync revision.
+  const bufferId = contentKey.slice(0, contentKey.lastIndexOf(":"));
+
+  if (bufferId !== viewOnlyBuffer) {
+    viewOnlyBuffer = bufferId;
+    isViewOnly = content.trim() !== "";
+  }
+
+  return isViewOnly;
+}
+
+function rememberViewOnly(viewOnly: boolean) {
+  isViewOnly = viewOnly;
+}
+
 /** The shared markdown editor needs a DOM, so Expo runs it in a WebView. */
 export default function MarkdownDom({
   content,
@@ -74,6 +98,9 @@ export default function MarkdownDom({
         isOutlineOpen={isOutlineOpen}
         onOutlineOpenChange={onOutlineOpenChange}
         images={images}
+        viewOnly={startsViewOnly(contentKey, content)}
+        onViewOnlyChange={rememberViewOnly}
+        isShown={isShown}
       />
     </div>
   );

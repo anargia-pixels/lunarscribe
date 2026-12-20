@@ -21,3 +21,22 @@
     -webkit-tap-highlight-color: transparent;
   }
 }
+
+/* Buttons fade their pressed and disabled colors over 150 to 200 ms, which on a
+   phone reads as a slow tap. Touch shows each new state at once, and a button dims
+   while the finger is down, as native buttons do. Outside the layers, so it wins
+   over the components' transition utilities. */
+@media (pointer: coarse) {
+  [data-slot="button"],
+  [data-slot="toggle"] {
+    transition: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  [data-slot="button"]:active:not(:disabled),
+  [data-slot="toggle"]:active:not(:disabled) {
+    opacity: 0.6;
+  }
+}

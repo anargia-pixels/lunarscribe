@@ -1,7 +1,7 @@
 import { BUFFER_EXTENSIONS } from "@lunarscribe/utils/file-kinds";
 import { Redirect, useRouter } from "expo-router";
 import { Typography, useThemeColor } from "heroui-native";
-import { ChevronLeft, PanelLeft } from "lucide-react-native";
+import { ChevronLeft, PanelRight } from "lucide-react-native";
 import { useEffect } from "react";
 import { View } from "react-native";
 
@@ -69,17 +69,6 @@ export default function EditorScreen() {
         >
           <ChevronLeft size={20} color={foreground} />
         </PressableButton>
-        {buffer.kind === "markdown" && (
-          <PressableButton
-            variant="ghost"
-            size="sm"
-            isIconOnly
-            accessibilityLabel="Show outline"
-            onPress={() => useEditorHostStore.setState({ isOutlineOpen: true })}
-          >
-            <PanelLeft size={20} color={foreground} />
-          </PressableButton>
-        )}
         <Typography
           type="body-sm"
           align="center"
@@ -90,6 +79,17 @@ export default function EditorScreen() {
           {`lunarscribe / ${fileName}`}
         </Typography>
         <DarkmodeToggle />
+        {buffer.kind === "markdown" && (
+          <PressableButton
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            accessibilityLabel="Show outline"
+            onPress={() => useEditorHostStore.setState({ isOutlineOpen: true })}
+          >
+            <PanelRight size={20} color={foreground} />
+          </PressableButton>
+        )}
       </View>
       <FileErrorAlert />
       <EditorSlot kind={buffer.kind} />

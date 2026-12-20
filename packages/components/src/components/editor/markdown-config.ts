@@ -78,7 +78,7 @@ export function createMarkdownConfig(markdown: string): InitialConfigType {
  * dirty and reprocesses the whole buffer; extensions register before the
  * initial state, so opening a buffer runs each transform once.
  */
-export function createMarkdownExtension(markdown: string) {
+export function createMarkdownExtension(markdown: string, editable = true) {
   return defineExtension({
     name: "lunarscribe/markdown",
     namespace: "lunarscribe",
@@ -97,6 +97,7 @@ export function createMarkdownExtension(markdown: string) {
       LinkExtension,
     ],
     $initialEditorState: () => $importMarkdown(markdown),
+    editable,
     onError: throwError,
   });
 }

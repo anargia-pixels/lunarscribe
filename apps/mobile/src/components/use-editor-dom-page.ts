@@ -8,7 +8,7 @@ import type { Theme } from "@/lib/editor-types";
 
 /**
  * Page setup shared by the editor DOM components: applies the theme and its color
- * theme, and sizes the page to the visual viewport, since iOS keeps the WebView
+ * theme, turns on press states, and sizes the page to the visual viewport, since iOS keeps the WebView
  * full height under the keyboard. A hidden page drops its focus, so it does not
  * keep the keyboard open or push Android's focus onto another screen's input.
  */
@@ -22,6 +22,15 @@ export function useEditorDomPage(
       document.activeElement.blur();
     }
   }, [isShown]);
+
+  // iOS applies `:active`, the press state, only on a page that listens for touches.
+  useEffect(() => {
+    const noop = () => {};
+
+    document.addEventListener("touchstart", noop, { passive: true });
+
+    return () => document.removeEventListener("touchstart", noop);
+  }, []);
 
   useEffect(() => {
     const viewport = window.visualViewport;

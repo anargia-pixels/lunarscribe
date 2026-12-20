@@ -12,6 +12,7 @@ import { useEffect, useEffectEvent } from "react";
 
 import {
   $getHeadingAnchors,
+  $isHeadingUpdate,
   goToHeading,
   type HeadingAnchor,
 } from "../heading-anchors";
@@ -63,6 +64,23 @@ function hasSelectionMoved(next: EditorState, previous: EditorState) {
   return selection === null
     ? previousSelection !== null
     : !selection.is(previousSelection);
+}
+
+/** Whether two heading lists show the same outline. */
+function isSameOutline(first: HeadingAnchor[], second: HeadingAnchor[]) {
+  return (
+    first.length === second.length &&
+    first.every((heading, index) => {
+      const other = second[index];
+
+      return (
+        heading.key === other?.key &&
+        heading.slug === other.slug &&
+        heading.text === other.text &&
+        heading.level === other.level
+      );
+    })
+  );
 }
 
 /** The closest ancestor that scrolls vertically, which the editor scrolls inside. */
@@ -136,23 +154,34 @@ export function HeadingOutlinePlugin({
   const report = useEffectEvent(onChange);
 
   useEffect(() => {
-    let previous = "";
+    let published: {
+      headings: HeadingAnchor[];
+      activeKey: NodeKey | null;
+    } | null = null;
+
     let headings: HeadingAnchor[] = [];
     let activeKey: NodeKey | null = null;
     let viewport: HTMLElement | null = null;
     let frame = 0;
 
-    const goTo = (key: NodeKey) => {
-      goToHeading(editor, key);
-      editor.focus();
+    const goTo = (key: NodeKey) => goToHeading(editor, key, true);
+
+    // `headings` is replaced only when the outline changes, so identity compares it.
+    const publish = () => {
+      if (
+        published?.headings !== headings ||
+        published.activeKey !== activeKey
+      ) {
+        published = { headings, activeKey };
+        report({ headings, activeKey, goToHeading: goTo });
+      }
     };
 
-    const publish = () => {
-      const next = JSON.stringify([headings, activeKey]);
+    const readHeadings = () => {
+      const next = editor.read($getHeadingAnchors);
 
-      if (next !== previous) {
-        previous = next;
-        report({ headings, activeKey, goToHeading: goTo });
+      if (!isSameOutline(next, headings)) {
+        headings = next;
       }
     };
 
@@ -170,7 +199,7 @@ export function HeadingOutlinePlugin({
       frame = requestAnimationFrame(followScroll);
     };
 
-    headings = editor.read($getHeadingAnchors);
+    readHeadings();
     followCaret();
     publish();
 
@@ -179,9 +208,12 @@ export function HeadingOutlinePlugin({
       ({ dirtyElements, dirtyLeaves, editorState, prevEditorState }) => {
         const isDirty = dirtyElements.size > 0 || dirtyLeaves.size > 0;
 
-        // Selection-only updates move the caret but cannot change the headings.
-        if (isDirty) {
-          headings = editor.read($getHeadingAnchors);
+        // Typing in a paragraph or moving the caret cannot change the headings.
+        if (
+          isDirty &&
+          editorState.read(() => $isHeadingUpdate(dirtyElements, dirtyLeaves))
+        ) {
+          readHeadings();
         }
 
         // Other updates leave the caret alone, so a scrolled-to section stays active.

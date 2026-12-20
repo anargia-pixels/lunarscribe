@@ -17,6 +17,8 @@ import {
 } from "lexical";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 
+import { $isHeadingUpdate } from "../heading-anchors";
+
 type Toggle = { key: NodeKey; offset: number; collapsed: boolean };
 
 type ToggleStyle = CSSProperties & {
@@ -81,6 +83,20 @@ export function HeadingCollapsePlugin() {
     const watched = new Set<Element>();
     const nearViewport = new Set<Element>();
     let intersectionObserver: IntersectionObserver | null = null;
+    // Line height per heading tag; reading it forces a style recalculation, so it is
+    // measured once and again only after a resize, which a font change causes.
+    const lineHeights = new Map<string, number>();
+
+    const lineHeightOf = (element: HTMLElement) => {
+      let lineHeight = lineHeights.get(element.tagName);
+
+      if (lineHeight === undefined) {
+        lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+        lineHeights.set(element.tagName, lineHeight);
+      }
+
+      return lineHeight;
+    };
 
     // Hides collapsed sections and places a toggle beside every shown heading
     // near the viewport. A caret moved into a hidden section expands it.
@@ -96,11 +112,13 @@ export function HeadingCollapsePlugin() {
 
         let hidden = $getHiddenBlocks(collapsed);
         const selectedKey = $getSelectedBlockKey();
-        const owner = selectedKey ? hidden.get(selectedKey) : undefined;
+        let owner = selectedKey ? hidden.get(selectedKey) : undefined;
 
-        if (expandSelection && owner !== undefined) {
+        // A collapsed section can sit inside another, so expand until the caret shows.
+        while (expandSelection && selectedKey && owner !== undefined) {
           collapsed.delete(owner);
           hidden = $getHiddenBlocks(collapsed);
+          owner = hidden.get(selectedKey);
         }
 
         const nextToggles: Toggle[] = [];
@@ -144,9 +162,7 @@ export function HeadingCollapsePlugin() {
           }
 
           // Center the h-6 toggle on the heading's first line.
-          const lineHeight = Number.parseFloat(
-            getComputedStyle(element).lineHeight,
-          );
+          const lineHeight = lineHeightOf(element);
 
           nextToggles.push({
             key,
@@ -187,7 +203,10 @@ export function HeadingCollapsePlugin() {
 
     const observer = new ResizeObserver(() => {
       window.clearTimeout(resizeTimeoutId);
-      resizeTimeoutId = window.setTimeout(() => sync(false), 150);
+      resizeTimeoutId = window.setTimeout(() => {
+        lineHeights.clear();
+        sync(false);
+      }, 150);
     });
 
     const disconnectHeadings = () => {
@@ -228,7 +247,17 @@ export function HeadingCollapsePlugin() {
           sync(false);
         }
       }),
-      editor.registerUpdateListener(() => sync(true)),
+      editor.registerUpdateListener(
+        ({ dirtyElements, dirtyLeaves, editorState }) => {
+          // With nothing collapsed, only a change to the headings moves a toggle.
+          if (
+            collapsed.size > 0 ||
+            editorState.read(() => $isHeadingUpdate(dirtyElements, dirtyLeaves))
+          ) {
+            sync(true);
+          }
+        },
+      ),
       () => {
         window.clearTimeout(resizeTimeoutId);
         observer.disconnect();

@@ -39,6 +39,8 @@ export function useSync() {
     let successTimer: ReturnType<typeof setTimeout> | undefined;
     let hasPendingEdits = false;
     let hasBufferConflicts = false;
+    // The protected names last sent, so an edit that changes none of them sends nothing.
+    let protectedKey: string | null = null;
 
     const clearSuccess = () => {
       clearTimeout(successTimer);
@@ -64,7 +66,12 @@ export function useSync() {
         clearSuccess();
       }
 
-      window.lunarscribe.protectSyncFiles(names);
+      const key = names.join("\n");
+
+      if (key !== protectedKey) {
+        protectedKey = key;
+        window.lunarscribe.protectSyncFiles(names);
+      }
     };
 
     protect();

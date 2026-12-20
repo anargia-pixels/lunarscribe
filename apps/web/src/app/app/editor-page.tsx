@@ -159,6 +159,11 @@ export default function EditorPage() {
           fileName)
         : `lunarscribe / ${fileName}`;
 
+  // Editors read the content once on mount; the key remounts them for a new one.
+  const content =
+    useBufferStore.getState().buffers.find(({ id }) => id === buffer.id)
+      ?.content ?? "";
+
   return (
     <div className="flex h-dvh flex-col" {...THEME_CSS_HOOKS.editorArea}>
       {/* Hover waits 800ms; moving to a neighbour within 300ms opens it instantly. */}
@@ -205,7 +210,7 @@ export default function EditorPage() {
         <EditorFileDropZone isDrawing>
           <LazyDrawingEditor
             key={`${buffer.id}:${buffer.syncRevision}`}
-            scene={buffer.content}
+            scene={content}
             theme={theme}
             onChange={(scene) => setContent(buffer.id, scene)}
           />
@@ -214,7 +219,7 @@ export default function EditorPage() {
         <EditorFileDropZone>
           <MarkdownEditor
             key={`${buffer.id}:${buffer.syncRevision}`}
-            markdown={buffer.content}
+            markdown={content}
             onChange={(markdown) => setContent(buffer.id, markdown)}
             showToolbar={showEditorToolbar}
             spellCheck={spellCheck}

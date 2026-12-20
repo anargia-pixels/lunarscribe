@@ -19,6 +19,7 @@ import {
   $setSelection,
   HISTORIC_TAG,
   HISTORY_PUSH_TAG,
+  type EditorState,
   type ElementNode,
 } from "lexical";
 import { useEffect } from "react";
@@ -245,26 +246,55 @@ function $renderFence() {
   $addUpdateTag(HISTORY_PUSH_TAG);
 }
 
+type FenceState = {
+  /** A fence opens before the caret, so typed shortcuts would format code. */
+  isPaused: boolean;
+  /** The caret's paragraphs hold a complete fence, ready to become a code block. */
+  hasCompleteFence: boolean;
+};
+
+/**
+ * Fence state per editor state. Reading the caret's paragraphs joins every paragraph
+ * around it, so each state is read once instead of once per listener step.
+ */
+const fenceStates = new WeakMap<EditorState, FenceState>();
+
+function $computeFenceState(): FenceState {
+  const context = $getFenceContext();
+  const beforeCaret = context?.text.slice(0, context.caret) ?? "";
+  const hasFence = /(?<![\\`])`{2,}/.test(beforeCaret);
+  const lineStart = beforeCaret.lastIndexOf("\n") + 1;
+
+  // Mermaid retains its opening-fence shortcut and separate source editor.
+  const isMermaidOpening =
+    /^ {0,3}`{3,}mermaid[ \t]*$/.test(beforeCaret.slice(lineStart)) &&
+    !/(?<![\\`])`{2,}/.test(beforeCaret.slice(0, lineStart));
+
+  return {
+    isPaused: hasFence && !isMermaidOpening,
+    hasCompleteFence: context !== null && findFence(context.text) !== null,
+  };
+}
+
+function readFenceState(editorState: EditorState) {
+  let fenceState = fenceStates.get(editorState);
+
+  if (!fenceState) {
+    fenceState = editorState.read($computeFenceState);
+    fenceStates.set(editorState, fenceState);
+  }
+
+  return fenceState;
+}
+
 export function MarkdownShortcutPlugin() {
   const [editor] = useLexicalComposerContext();
 
   useEffect(() => {
     let unregisterShortcuts: (() => void) | undefined;
 
-    const updateShortcuts = () => {
-      const context = $getFenceContext();
-      const beforeCaret = context?.text.slice(0, context.caret) ?? "";
-      const hasFence = /(?<![\\`])`{2,}/.test(beforeCaret);
-      const lineStart = beforeCaret.lastIndexOf("\n") + 1;
-
-      // Mermaid retains its opening-fence shortcut and separate source editor.
-      const isMermaidOpening =
-        /^ {0,3}`{3,}mermaid[ \t]*$/.test(beforeCaret.slice(lineStart)) &&
-        !/(?<![\\`])`{2,}/.test(beforeCaret.slice(0, lineStart));
-
-      const paused = hasFence && !isMermaidOpening;
-
-      if (paused) {
+    const updateShortcuts = (editorState: EditorState) => {
+      if (readFenceState(editorState).isPaused) {
         unregisterShortcuts?.();
         unregisterShortcuts = undefined;
       } else if (!unregisterShortcuts) {
@@ -277,7 +307,7 @@ export function MarkdownShortcutPlugin() {
 
     const unregisterUpdates = editor.registerUpdateListener(
       ({ editorState, prevEditorState, dirtyElements, dirtyLeaves, tags }) => {
-        editorState.read(updateShortcuts);
+        updateShortcuts(editorState);
 
         if (
           tags.has(HISTORIC_TAG) ||
@@ -287,17 +317,11 @@ export function MarkdownShortcutPlugin() {
           return;
         }
 
-        const hasCompleteFence = editorState.read(() => {
-          const context = $getFenceContext();
+        const { hasCompleteFence } = readFenceState(editorState);
 
-          return context !== null && findFence(context.text) !== null;
-        });
-
-        const hadCompleteFence = prevEditorState.read(() => {
-          const context = $getFenceContext();
-
-          return context !== null && findFence(context.text) !== null;
-        });
+        // Usually cached by the previous update, so this costs no second read.
+        const hadCompleteFence =
+          readFenceState(prevEditorState).hasCompleteFence;
 
         // Undo can restore a complete raw fence. Wait for a new pair before rendering again.
         if (hasCompleteFence && !hadCompleteFence) {
@@ -306,7 +330,7 @@ export function MarkdownShortcutPlugin() {
       },
     );
 
-    editor.getEditorState().read(updateShortcuts);
+    updateShortcuts(editor.getEditorState());
 
     return () => {
       unregisterUpdates();

@@ -18,6 +18,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { $isMermaidNode } from "./mermaid-node";
 import { MermaidPreview } from "./mermaid-preview";
+import { registerNodeSelected } from "./node-selection-editing";
 
 export function MermaidComponent({
   code,
@@ -39,23 +40,7 @@ export function MermaidComponent({
   );
 
   useEffect(
-    () =>
-      editor.registerUpdateListener(({ editorState }) => {
-        editorState.read(() => {
-          const selection = $getSelection();
-
-          // Native textarea selection can clear Lexical's selection; blur closes editing.
-          if (
-            editor.isEditable() &&
-            editor.getRootElement()?.contains(document.activeElement) &&
-            $isNodeSelection(selection) &&
-            selection.has(nodeKey) &&
-            selection.getNodes().length === 1
-          ) {
-            setEditing(true);
-          }
-        });
-      }),
+    () => registerNodeSelected(editor, nodeKey, () => setEditing(true)),
     [editor, nodeKey],
   );
 

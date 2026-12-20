@@ -230,6 +230,9 @@
     "electron",
     "esbuild",
   ],
+  "patchedDependencies": {
+    "lexical@0.51.0": "patches/lexical@0.51.0.patch",
+  },
   "catalog": {
     "@base-ui/react": "^1.6.0",
     "@cloudflare/workers-types": "^5.20260906.1",

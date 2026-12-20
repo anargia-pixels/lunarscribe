@@ -96,5 +96,8 @@
   "trustedDependencies": [
     "electron",
     "esbuild"
-  ]
+  ],
+  "patchedDependencies": {
+    "lexical@0.51.0": "patches/lexical@0.51.0.patch"
+  }
 }

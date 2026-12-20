@@ -5,13 +5,11 @@ import {
   ViewIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { $convertToMarkdownString } from "@lexical/markdown";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { LexicalExtensionComposer } from "@lexical/react/LexicalExtensionComposer";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
-import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { OutlineMenu } from "@lunarscribe/components/sidebar/outline-sidebar";
 import { Button } from "@lunarscribe/components/ui/button";
@@ -24,12 +22,7 @@ import {
 } from "@lunarscribe/components/ui/sheet";
 import { SidebarProvider } from "@lunarscribe/components/ui/sidebar";
 import { Toggle } from "@lunarscribe/components/ui/toggle";
-import {
-  type EditorState,
-  FORMAT_TEXT_COMMAND,
-  REDO_COMMAND,
-  UNDO_COMMAND,
-} from "lexical";
+import { FORMAT_TEXT_COMMAND, REDO_COMMAND, UNDO_COMMAND } from "lexical";
 import { type MouseEvent, useEffect, useState } from "react";
 
 import { createMarkdownExtension } from "./markdown-config";
@@ -42,8 +35,8 @@ import {
   type EditorImages,
   EditorImagesContext,
 } from "./plugins/image-context";
+import { MarkdownChangePlugin } from "./plugins/markdown-change-plugin";
 import { MarkdownShortcutPlugin } from "./plugins/markdown-shortcut-plugin";
-import { MARKDOWN_TRANSFORMERS } from "./plugins/markdown-transformers";
 import { MathPlugin } from "./plugins/math-plugin";
 import { MermaidPlugin } from "./plugins/mermaid-plugin";
 import { TableCellMenuPlugin } from "./plugins/table-cell-menu-plugin";
@@ -290,7 +283,7 @@ function OutlineSheetPlugin({
  * the platform's own caret, selection handles and scrolling, which the desktop
  * editor replaces, and docks a touch toolbar under the document. Loads `markdown`
  * once on mount (remount via `key` to load a different buffer) and reports markdown
- * on every content change. The app owns whether the outline sheet is open. `images`
+ * once typing pauses, or at once when the page hides or the editor loses focus. The app owns whether the outline sheet is open. `images`
  * resolves embedded image files; pass a stable object.
  */
 export function MarkdownMobileEditor({
@@ -307,13 +300,6 @@ export function MarkdownMobileEditor({
   images?: EditorImages;
 }) {
   const [extension] = useState(() => createMarkdownExtension(markdown));
-
-  const handleChange = (editorState: EditorState) =>
-    editorState.read(() =>
-      onChange(
-        $convertToMarkdownString(MARKDOWN_TRANSFORMERS, undefined, true),
-      ),
-    );
 
   return (
     // Outside the composer: it renders node decorators, such as images, beside its
@@ -349,7 +335,7 @@ export function MarkdownMobileEditor({
         <MathPlugin />
         <MermaidPlugin />
         <MarkdownShortcutPlugin />
-        <OnChangePlugin ignoreSelectionChange onChange={handleChange} />
+        <MarkdownChangePlugin onChange={onChange} />
         <OutlineSheetPlugin
           open={isOutlineOpen}
           onOpenChange={onOutlineOpenChange}

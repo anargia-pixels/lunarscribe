@@ -1,13 +1,10 @@
-import { $convertToMarkdownString } from "@lexical/markdown";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { LexicalExtensionComposer } from "@lexical/react/LexicalExtensionComposer";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
-import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ScrollArea } from "@lunarscribe/components/ui/scroll-area";
-import type { EditorState } from "lexical";
 import {
   type ComponentProps,
   useEffect,
@@ -38,8 +35,8 @@ import {
 import { ImagePlugin } from "./plugins/image-plugin";
 import { LinkEditorPlugin } from "./plugins/link-editor-plugin";
 import { LinkOpenPlugin, type OpenFileLink } from "./plugins/link-open-plugin";
+import { MarkdownChangePlugin } from "./plugins/markdown-change-plugin";
 import { MarkdownShortcutPlugin } from "./plugins/markdown-shortcut-plugin";
-import { MARKDOWN_TRANSFORMERS } from "./plugins/markdown-transformers";
 import { MathPlugin } from "./plugins/math-plugin";
 import { MermaidPlugin } from "./plugins/mermaid-plugin";
 import { TableCellMenuPlugin } from "./plugins/table-cell-menu-plugin";
@@ -68,7 +65,8 @@ function FrontmatterPlugin(props: ComponentProps<typeof FrontmatterPanel>) {
 
 /**
  * WYSIWYG markdown editor. Loads `markdown` once on mount (remount via `key` to
- * load a different buffer) and reports markdown on every content change.
+ * load a different buffer) and reports markdown once typing pauses, or at once
+ * before a shortcut, a press outside the editor or unmount.
  * Frontmatter is parsed out of the markdown into the frontmatter panel and
  * joined back onto the body of every reported markdown string. The right-click
  * menu holds every toolbar action, so `showToolbar` can hide the toolbar.
@@ -157,17 +155,10 @@ export function MarkdownEditor({
     onChange(stringifyFrontmatter(nextEntries) + bodyRef.current);
   };
 
-  const handleChange = (editorState: EditorState) =>
-    editorState.read(() => {
-      const body = $convertToMarkdownString(
-        MARKDOWN_TRANSFORMERS,
-        undefined,
-        true,
-      );
-
-      bodyRef.current = body;
-      onChange(stringifyFrontmatter(entries) + body);
-    });
+  const handleBodyChange = (body: string) => {
+    bodyRef.current = body;
+    onChange(stringifyFrontmatter(entries) + body);
+  };
 
   return (
     // Outside the composer: it renders node decorators, such as images, beside its
@@ -223,7 +214,7 @@ export function MarkdownEditor({
         <MermaidPlugin />
         <ImagePlugin />
         <MarkdownShortcutPlugin />
-        <OnChangePlugin ignoreSelectionChange onChange={handleChange} />
+        <MarkdownChangePlugin onChange={handleBodyChange} />
         {onOutlineChange && <HeadingOutlinePlugin onChange={onOutlineChange} />}
       </LexicalExtensionComposer>
     </EditorImagesContext.Provider>

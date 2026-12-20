@@ -28,6 +28,7 @@ import {
 } from "react";
 
 import { $isMathNode } from "./math-node";
+import { registerNodeSelected } from "./node-selection-editing";
 
 type MathPreviewProps = {
   equation: string;
@@ -156,21 +157,7 @@ export function MathComponent({
           },
           COMMAND_PRIORITY_LOW,
         ),
-        editor.registerUpdateListener(({ editorState }) => {
-          editorState.read(() => {
-            const selection = $getSelection();
-
-            if (
-              editor.isEditable() &&
-              editor.getRootElement()?.contains(document.activeElement) &&
-              $isNodeSelection(selection) &&
-              selection.has(nodeKey) &&
-              selection.getNodes().length === 1
-            ) {
-              setEditing(true);
-            }
-          });
-        }),
+        registerNodeSelected(editor, nodeKey, () => setEditing(true)),
       ),
     [editor, nodeKey],
   );

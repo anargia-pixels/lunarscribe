@@ -1,0 +1,33 @@
+/* Code block colors painted by `registerCodeSyntaxHighlights`, one per syntax color in
+   the theme's `codeHighlight` map. */
+::highlight(code-syntax-comment) {
+  color: var(--syntax-comment);
+}
+
+::highlight(code-syntax-keyword) {
+  color: var(--syntax-keyword);
+}
+
+::highlight(code-syntax-string) {
+  color: var(--syntax-string);
+}
+
+::highlight(code-syntax-number) {
+  color: var(--syntax-number);
+}
+
+::highlight(code-syntax-function) {
+  color: var(--syntax-function);
+}
+
+::highlight(code-syntax-type) {
+  color: var(--syntax-type);
+}
+
+::highlight(code-syntax-operator) {
+  color: var(--syntax-operator);
+}
+
+::highlight(code-destructive) {
+  color: var(--destructive);
+}

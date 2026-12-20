@@ -16,8 +16,10 @@ import {
   replaceFolder,
 } from "@lunarscribe/utils/saved-paths";
 import type { SyncedFileChange } from "@lunarscribe/utils/sync/types";
+import { useRef } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { shallow } from "zustand/shallow";
 
 import { fileKey } from "@/lib/editor-files";
 import type { ExternalFile, FileTarget } from "@/lib/editor-files";
@@ -1105,9 +1107,29 @@ const bufferRestored = restoreLastBuffer();
 
 // Hooks
 
-/** Returns the buffer currently shown in the editor. */
+/** Whether two versions of a buffer differ only in `content`, which changes on every keystroke. */
+function differsOnlyInContent(first: TextBuffer, second: TextBuffer) {
+  return shallow({ ...first, content: "" }, { ...second, content: "" });
+}
+
+/**
+ * Returns the buffer currently shown in the editor. Typing does not re-render the
+ * caller, so `content` can be behind; read it with `useBufferStore.getState()`.
+ */
 export function useActiveBuffer() {
-  return useBufferStore((state) =>
-    state.buffers.find((buffer) => buffer.id === state.activeId),
-  );
+  const shown = useRef<TextBuffer | undefined>(undefined);
+
+  return useBufferStore((state) => {
+    const buffer = state.buffers.find(({ id }) => id === state.activeId);
+
+    if (
+      !buffer ||
+      !shown.current ||
+      !differsOnlyInContent(shown.current, buffer)
+    ) {
+      shown.current = buffer;
+    }
+
+    return shown.current;
+  });
 }

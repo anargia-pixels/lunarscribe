@@ -211,6 +211,7 @@ export default function Page() {
               ? syncMessage(isSyncing, hasSyncedSuccessfully)
               : null}
           </output>
+          {/* Pinned to the window, so it stays put as the outline opens and closes. */}
           {viewedImage === null && buffer.kind === "markdown" && (
             <Hint
               label="Toggle outline"
@@ -221,7 +222,7 @@ export default function Page() {
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Toggle outline"
-                className="absolute right-3 hidden md:inline-flex"
+                className="fixed top-1.5 right-3 z-20 hidden md:inline-flex"
                 onClick={toggleOutline}
               >
                 <HugeiconsIcon icon={SidebarRightIcon} strokeWidth={2} />

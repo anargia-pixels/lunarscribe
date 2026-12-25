@@ -152,8 +152,8 @@ You can also download the Linux ZIP or macOS DMG from
 
 ## Run from source
 
-Use Linux x86_64 or an Apple Silicon Mac with Bun 1.3.14. The root `package.json`
-specifies this Bun version. The app does not support Windows yet.
+Use Linux x86_64 or an Apple Silicon Mac with Bun 1.5.0. The root `package.json` specifies
+this Bun version. The app does not support Windows yet.
 
 ```sh
 git clone https://github.com/anargia-pixels/lunarscribe.git

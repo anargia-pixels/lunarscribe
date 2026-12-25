@@ -89,6 +89,13 @@ const api: LunarscribeApi = {
   reloadApp: () => ipcRenderer.send("app:reload"),
   readExternalFile: (path: string): Promise<OpenedExternalFile> =>
     ipcRenderer.invoke("external-files:read", path),
+  openExternalPdf: (path: string): Promise<ExternalFile> =>
+    ipcRenderer.invoke("external-files:open-pdf", path),
+  readExternalPdf: (
+    path: string,
+    knownModifiedAt: number | null,
+  ): Promise<PdfFile> =>
+    ipcRenderer.invoke("external-files:read-pdf", path, knownModifiedAt),
   saveExternalFile: (path: string, markdown: string): Promise<void> =>
     ipcRenderer.invoke("external-files:save", path, markdown),
   renameExternalFile: (

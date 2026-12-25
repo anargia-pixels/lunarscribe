@@ -25,6 +25,7 @@ import { shallow } from "zustand/shallow";
 
 import * as documentsFolder from "@/lib/documents-folder";
 import { syncService } from "@/lib/sync/sync-service";
+import { usePdfPositionStore } from "@/stores/pdf-position-store";
 
 // Types
 /** One open piece of writing; `content` is the source of truth its editor loads from and saves to. */
@@ -341,6 +342,7 @@ export const useBufferStore = create<BufferStore>()((set, get) => ({
     if (isViewedFileName(name)) {
       const renamed = await documentsFolder.renameViewedFile(name, rawTitle);
 
+      usePdfPositionStore.getState().movePositions(name, renamed);
       get().refreshFiles();
 
       // Only images are embedded, so only their renames update notes.
@@ -395,6 +397,7 @@ export const useBufferStore = create<BufferStore>()((set, get) => ({
 
     const remove = async () => {
       await documentsFolder.deleteFile(name);
+      usePdfPositionStore.getState().forgetPositions(name);
 
       if (open) {
         closeBuffer(open.id);
@@ -412,6 +415,7 @@ export const useBufferStore = create<BufferStore>()((set, get) => ({
     if (!open) {
       const moved = await documentsFolder.moveFile(name, folder);
 
+      usePdfPositionStore.getState().movePositions(name, moved);
       get().refreshFiles();
 
       if (isImageFileName(name) && moved !== name) {
@@ -452,6 +456,8 @@ export const useBufferStore = create<BufferStore>()((set, get) => ({
 
     const renamed = await documentsFolder.renameFolder(path, name);
 
+    usePdfPositionStore.getState().movePositions(path, renamed);
+
     set((state) => ({
       buffers: state.buffers.map((buffer) => {
         if (buffer.fileName !== null && isInFolder(buffer.fileName, path)) {
@@ -478,6 +484,7 @@ export const useBufferStore = create<BufferStore>()((set, get) => ({
     }
 
     await documentsFolder.deleteFolder(path);
+    usePdfPositionStore.getState().forgetPositions(path);
 
     for (const buffer of inside) {
       closeBuffer(buffer.id);

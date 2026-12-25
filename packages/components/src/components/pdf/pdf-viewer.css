@@ -1,0 +1,24 @@
+/* The invisible text over a page's bitmap, so it can be selected and copied. */
+[data-pdf-text] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  line-height: 1;
+  font-family: sans-serif;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+[data-pdf-text] span {
+  position: absolute;
+  color: transparent;
+  cursor: text;
+  white-space: pre;
+  transform-origin: 0 0;
+}
+
+[data-pdf-text] ::selection {
+  background: rgb(0 110 255 / 0.3);
+  color: transparent;
+}

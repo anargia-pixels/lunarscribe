@@ -8,7 +8,6 @@ import { ImageViewer } from "@lunarscribe/components/editor/image-viewer";
 import { MarkdownEditor } from "@lunarscribe/components/editor/markdown-editor";
 import { Hint } from "@lunarscribe/components/hint/hint";
 import { THEME_CSS_HOOKS } from "@lunarscribe/components/lib/theme-css";
-import { PdfViewer } from "@lunarscribe/components/pdf/pdf-viewer";
 import {
   Alert,
   AlertDescription,
@@ -26,14 +25,13 @@ import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { EditorFileDropZone } from "@/components/editor-file-drop-zone";
+import { SavedPdfViewer } from "@/components/saved-pdf-viewer";
 import {
   useEditorImages,
   useSavedImageSource,
 } from "@/components/use-editor-images";
-import { useSavedPdf } from "@/components/use-saved-pdf";
 import { openFileLink, takeLinkedSection } from "@/lib/file-links";
 import { keybindKeys } from "@/lib/keybinds";
-import { openPdf } from "@/lib/open-pdf";
 import { useAppearanceStore } from "@/stores/appearance-store";
 import { bufferFileKey, useBufferStore } from "@/stores/buffer-store";
 import { useFileAccessStore } from "@/stores/file-access-store";
@@ -139,7 +137,6 @@ export default function Page() {
   const viewedPdf = viewedFile && isPdfFileName(viewedFile) ? viewedFile : null;
   const viewedImage = viewedPdf ? null : viewedFile;
   const viewedImageSource = useSavedImageSource(viewedImage);
-  const viewedPdfSource = useSavedPdf(viewedPdf);
 
   const images = useEditorImages(
     buffer?.fileName ?? null,
@@ -184,7 +181,9 @@ export default function Page() {
 
   const filePath =
     viewedFile !== null
-      ? `lunarscribe / ${viewedFile}`
+      ? viewedFile.startsWith("/")
+        ? viewedFile
+        : `lunarscribe / ${viewedFile}`
       : (buffer.externalPath ?? `lunarscribe / ${fileName}`);
 
   // Editors read the content once on mount; the key remounts them for a new one.
@@ -256,11 +255,9 @@ export default function Page() {
       )}
       {viewedPdf !== null ? (
         <EditorFileDropZone>
-          <PdfViewer
+          <SavedPdfViewer
             key={viewedPdf}
             name={viewedPdf}
-            source={viewedPdfSource}
-            openPdf={openPdf}
             onOutlineChange={setOutline}
           />
         </EditorFileDropZone>

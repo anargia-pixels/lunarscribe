@@ -69,6 +69,13 @@ export type LunarscribeApi = {
   /** Reloads the window, which the window's navigation guard keeps the page from doing itself. */
   reloadApp: () => void;
   readExternalFile: (path: string) => Promise<OpenedExternalFile>;
+  /** Allows an external PDF to be read, and returns its canonical path. */
+  openExternalPdf: (path: string) => Promise<ExternalFile>;
+  /** Reads an opened external PDF, unless it still has the modification time `knownModifiedAt`. */
+  readExternalPdf: (
+    path: string,
+    knownModifiedAt: number | null,
+  ) => Promise<PdfFile>;
   saveExternalFile: (path: string, markdown: string) => Promise<void>;
   renameExternalFile: (
     path: string,

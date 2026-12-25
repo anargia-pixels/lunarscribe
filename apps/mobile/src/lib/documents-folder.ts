@@ -20,7 +20,7 @@ import {
 import type { SavedEntries } from "@lunarscribe/utils/saved-paths";
 import { isSameSyncContent } from "@lunarscribe/utils/sync/types";
 import type { SyncContent } from "@lunarscribe/utils/sync/types";
-import { Directory, File, Paths } from "expo-file-system";
+import { Directory, File, FileMode, Paths } from "expo-file-system";
 
 /** Saved markdown and drawings, in `lunarscribe/` inside the app's Documents folder. */
 const folder = new Directory(Paths.document, "lunarscribe");
@@ -165,31 +165,67 @@ export async function readImageDataUrl(name: string) {
     : null;
 }
 
-/** A saved PDF as base64 for the PDF page, or null when it is missing. */
-export function readPdfBase64(name: string) {
+/** A saved PDF's size in bytes, or null when it is missing. */
+export function readPdfSize(name: string) {
   return queueFileOperation(FOLDER_KEY, async () => {
     const file = fileOf(name);
 
-    return file.exists ? file.base64() : null;
+    return file.exists ? file.size : null;
   });
 }
 
-/** Copies a picked PDF into the top folder, never over another file; returns its name. */
+/**
+ * Up to `length` bytes of a saved PDF from `offset`, as base64, so a large file reaches
+ * the PDF page in pieces rather than as one huge string.
+ */
+export function readPdfChunk(name: string, offset: number, length: number) {
+  return queueFileOperation(FOLDER_KEY, async () => {
+    const handle = fileOf(name).open(FileMode.ReadOnly);
+
+    try {
+      handle.offset = offset;
+
+      const bytes = handle.readBytes(length);
+      let binary = "";
+
+      // In slices, as one call takes only so many arguments.
+      for (let start = 0; start < bytes.length; start += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+      }
+
+      return btoa(binary);
+    } finally {
+      handle.close();
+    }
+  });
+}
+
+/**
+ * Copies a picked PDF into the top folder, never over another file, and returns its name.
+ * A PDF already saved under that name is reused, so opening it again adds no copy.
+ */
 export function importPdf(picked: File) {
   return queueFileOperation(FOLDER_KEY, async () => {
     ensureFolder();
 
     const title = picked.name.replace(/\.pdf$/iu, "");
 
-    const name = availableName(
-      "",
-      toFileStem(title).replace(/^\.+/u, "") || "document",
-      ".pdf",
-      null,
-    );
-
+    const stem = toFileStem(title).replace(/^\.+/u, "") || "document";
     // Read and written, since a picked `content:` URI cannot always be copied.
-    fileOf(name).write(await picked.bytes());
+    const bytes = await picked.bytes();
+    const saved = fileOf(`${stem}.pdf`);
+
+    if (saved.exists && saved.size === bytes.length) {
+      const savedBytes = await saved.bytes();
+
+      if (savedBytes.every((byte, index) => byte === bytes[index])) {
+        return `${stem}.pdf`;
+      }
+    }
+
+    const name = availableName("", stem, ".pdf", null);
+
+    fileOf(name).write(bytes);
 
     return name;
   });

@@ -1,3 +1,7 @@
+import type {
+  PdfLayout,
+  PdfPageColor,
+} from "@lunarscribe/components/pdf/pdf-viewer";
 import { savedColorTheme } from "@lunarscribe/components/themes/color-themes";
 import {
   DEFAULT_EDITOR_SPACING,
@@ -28,6 +32,10 @@ type AppearanceStore = {
   bufferSpacing: EditorSpacing;
   /** Whether the editor underlines misspelled words. */
   spellCheck: boolean;
+  /** Whether PDF pages show light on dark. */
+  pdfPageColor: PdfPageColor;
+  /** How PDF pages are laid out. */
+  pdfLayout: PdfLayout;
   setTheme: (theme: Theme) => void;
   setLightColorTheme: (colorTheme: string | null) => void;
   setDarkColorTheme: (colorTheme: string | null) => void;
@@ -42,6 +50,8 @@ type AppearanceStore = {
   setHighlightColor: (highlightColor: HighlightColor) => void;
   setBufferSpacing: (spacing: EditorSpacing) => void;
   setSpellCheck: (spellCheck: boolean) => void;
+  setPdfPageColor: (pdfPageColor: PdfPageColor) => void;
+  setPdfLayout: (pdfLayout: PdfLayout) => void;
   /** Drops both color themes, so the colors in globals.css apply again. */
   resetColorThemes: () => void;
 };
@@ -66,6 +76,8 @@ export const useAppearanceStore = create<AppearanceStore>()(
       highlightColor: DEFAULT_HIGHLIGHT_COLOR,
       bufferSpacing: DEFAULT_EDITOR_SPACING,
       spellCheck: true,
+      pdfPageColor: "original",
+      pdfLayout: "scroll",
       setTheme: (theme) => set({ theme }),
       setLightColorTheme: (lightColorTheme) => set({ lightColorTheme }),
       setDarkColorTheme: (darkColorTheme) => set({ darkColorTheme }),
@@ -97,6 +109,8 @@ export const useAppearanceStore = create<AppearanceStore>()(
       setHighlightColor: (highlightColor) => set({ highlightColor }),
       setBufferSpacing: (bufferSpacing) => set({ bufferSpacing }),
       setSpellCheck: (spellCheck) => set({ spellCheck }),
+      setPdfPageColor: (pdfPageColor) => set({ pdfPageColor }),
+      setPdfLayout: (pdfLayout) => set({ pdfLayout }),
       resetColorThemes: () =>
         set({ lightColorTheme: null, darkColorTheme: null }),
     }),

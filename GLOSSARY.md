@@ -140,11 +140,32 @@ selected in the sidebar.
 _Avoid_: image preview, lightbox, image editor
 
 **PDF viewer**:
-The read-only view that shows a saved PDF in place of the markdown editor: its pages in
-one scroll, fitted to the width, with zoom and a page number. The outline sidebar lists
-the PDF's table of contents. PDFs are copied in with Import PDF (or by drop on desktop)
-and are not synced.
+The read-only view that shows a PDF in place of the markdown editor, with zoom, a page
+number, find, selectable text and links. It reopens a PDF at its reading position. The
+outline sidebar lists the PDF's table of contents. Import PDF copies a PDF into the saved
+files. A PDF that is dropped on the desktop app, or opened from the system, opens in place
+as an external file; the mobile app copies it in. PDFs are not synced.
 _Avoid_: PDF reader, PDF preview, PDF editor
+
+**Page layout**:
+The PDF viewer setting for how pages are placed. _Scrolling_ puts every page in one
+column. _Single page_ shows one page at a time. _Two pages_ shows facing pages like an
+open book. The last two turn pages with a page curl.
+_Avoid_: view mode, reading mode, book mode
+
+**Page curl**:
+The 3D animation of a page that turns.
+_Avoid_: flip animation, page flip
+
+**Page color**:
+The PDF viewer setting for paper and ink. _Original_ shows the PDF as made. _Sepia_
+shows warm cream paper. _Dark_ shows pages light on dark by inverting their colors. It is
+separate from the app's theme and applies to every PDF.
+_Avoid_: dark mode, night mode, warm mode, invert mode
+
+**Reading position**:
+The spot of a PDF the reader last saw, remembered on each device.
+_Avoid_: bookmark, last page
 
 **Inline format**:
 A style applied to a run of text: bold, italic, strikethrough, or inline code.

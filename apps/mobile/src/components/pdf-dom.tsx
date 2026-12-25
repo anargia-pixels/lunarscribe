@@ -1,12 +1,16 @@
 "use dom";
 
+import "./dom-page-globals";
 import "./editor-dom-page.css";
 import type { Outline } from "@lunarscribe/components/editor/plugins/heading-outline-plugin";
 import {
   createPdfium,
-  type OpenPdf,
+  type PdfFile,
 } from "@lunarscribe/components/lib/pdf-engine";
 import {
+  type PdfLayout,
+  type PdfPageColor,
+  type PdfPosition,
   PdfViewer,
   type PdfSource,
 } from "@lunarscribe/components/pdf/pdf-viewer";
@@ -20,10 +24,13 @@ import {
 } from "@lunarscribe/components/ui/sheet";
 import { SidebarProvider } from "@lunarscribe/components/ui/sidebar";
 import type { DOMProps } from "expo/dom";
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 import { useEditorDomPage } from "@/components/use-editor-dom-page";
 import type { Theme } from "@/lib/editor-types";
+
+/** A large PDF crosses from the native side in pieces of this size. */
+const CHUNK_BYTES = 1024 * 1024;
 
 /** Props of the PDF DOM component. The native side reads files, sent as base64. */
 export type PdfDomProps = {
@@ -32,8 +39,20 @@ export type PdfDomProps = {
   palette: ColorPalette | null;
   isOutlineOpen: boolean;
   onOutlineOpenChange: (open: boolean) => Promise<void>;
-  /** The saved PDF's bytes, or null when it is missing. */
-  readPdf: (name: string) => Promise<string | null>;
+  pageColor: PdfPageColor;
+  onPageColorChange: (pageColor: PdfPageColor) => Promise<void>;
+  layout: PdfLayout;
+  onLayoutChange: (layout: PdfLayout) => Promise<void>;
+  initialPosition: PdfPosition | null;
+  onPositionChange: (position: PdfPosition) => Promise<void>;
+  onOpenUrl: (url: string) => Promise<void>;
+  /** The saved PDF's size in bytes, or null when it is missing. */
+  readPdfSize: (name: string) => Promise<number | null>;
+  readPdfChunk: (
+    name: string,
+    offset: number,
+    length: number,
+  ) => Promise<string>;
   /** PDFium's WebAssembly binary. */
   readPdfium: () => Promise<string>;
   dom?: DOMProps;
@@ -48,56 +67,90 @@ async function decode(base64: string) {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-/**
- * The shared PDF viewer and its table of contents sheet. PDFium runs in this WebView, so
- * the same renderer and interface serve phones and computers.
- */
-export default function PdfDom({
+function PdfScreenDom({
   name,
   theme,
   palette,
   isOutlineOpen,
   onOutlineOpenChange,
-  readPdf,
+  pageColor,
+  onPageColorChange,
+  layout,
+  onLayoutChange,
+  initialPosition,
+  onPositionChange,
+  onOpenUrl,
+  readPdfSize,
+  readPdfChunk,
   readPdfium,
 }: PdfDomProps) {
   useEditorDomPage(theme, palette, true);
 
   const [outline, setOutline] = useState<Outline | null>(null);
 
-  const [loaded, setLoaded] = useState<{
-    source: PdfSource;
-    renderer: OpenPdf | null;
-  } | null>(null);
+  const [source, setSource] = useState<PdfSource | null>(null);
 
   // Expo sends new functions with every prop update, so the file is read per name only.
-  const read = useEffectEvent(async () => {
-    const [wasm, pdf] = await Promise.all([readPdfium(), readPdf(name)]);
-    const renderer = await createPdfium((await decode(wasm)).buffer);
+  const read = useEffectEvent(async (isCurrent: () => boolean) => {
+    const size = await readPdfSize(name);
 
-    const source: PdfSource =
-      pdf === null
-        ? { status: "missing" }
-        : { status: "ready", bytes: await decode(pdf) };
+    if (size === null) {
+      return { source: { status: "missing" } as const, file: null };
+    }
 
-    return { source, renderer };
+    const load = await createPdfium((await decode(await readPdfium())).buffer);
+    // Written straight into PDFium's memory, so the file is held only once.
+    const file = load(size);
+
+    try {
+      let offset = 0;
+
+      while (offset < size && isCurrent()) {
+        const chunk = await decode(
+          await readPdfChunk(
+            name,
+            offset,
+            Math.min(CHUNK_BYTES, size - offset),
+          ),
+        );
+
+        if (chunk.length === 0) {
+          throw new Error("The PDF changed while it was read.");
+        }
+
+        file.write(chunk, offset);
+        offset += chunk.length;
+      }
+    } catch (error) {
+      file.free();
+      throw error;
+    }
+
+    return { source: { status: "ready", open: file.open } as const, file };
   });
 
   useEffect(() => {
     let isCurrent = true;
+    let file: PdfFile | null = null;
 
-    read().then(
-      (result) => isCurrent && setLoaded(result),
+    read(() => isCurrent).then(
+      (result) => {
+        if (!isCurrent) {
+          result.file?.free();
+
+          return;
+        }
+
+        file = result.file;
+        setSource(result.source);
+      },
       (error) => {
         console.error("Unable to read the PDF.", error);
 
         if (isCurrent) {
-          setLoaded({
-            source: {
-              status: "unavailable",
-              reason: "The PDF file couldn't be read.",
-            },
-            renderer: null,
+          setSource({
+            status: "unavailable",
+            reason: "The PDF file couldn't be read.",
           });
         }
       },
@@ -105,29 +158,22 @@ export default function PdfDom({
 
     return () => {
       isCurrent = false;
+      file?.free();
     };
   }, [name]);
-
-  const renderer = loaded?.renderer;
-
-  // Stable, as the viewer reopens the file whenever it changes.
-  const openPdf = useCallback<OpenPdf>(
-    async (bytes) => {
-      if (!renderer) {
-        throw new Error("The PDF renderer is not ready.");
-      }
-
-      return renderer(bytes);
-    },
-    [renderer],
-  );
 
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col">
       <PdfViewer
         name={name}
-        source={loaded?.source ?? null}
-        openPdf={openPdf}
+        source={source}
+        pageColor={pageColor}
+        onPageColorChange={(next) => void onPageColorChange(next)}
+        layout={layout}
+        onLayoutChange={(next) => void onLayoutChange(next)}
+        initialPosition={initialPosition}
+        onPositionChange={(position) => void onPositionChange(position)}
+        onOpenUrl={(url) => void onOpenUrl(url)}
         onOutlineChange={setOutline}
       />
       <Sheet
@@ -160,4 +206,13 @@ export default function PdfDom({
       </Sheet>
     </div>
   );
+}
+
+/**
+ * The shared PDF viewer and its table of contents sheet. PDFium runs in this WebView, so
+ * the same renderer and interface serve phones and computers.
+ */
+export default function PdfDom(props: PdfDomProps) {
+  // Empty only until the native side sends the props again.
+  return props.name === undefined ? null : <PdfScreenDom {...props} />;
 }

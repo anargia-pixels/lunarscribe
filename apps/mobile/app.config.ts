@@ -30,6 +30,18 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => ({
   ios: {
     bundleIdentifier: "com.lunarscribe.app",
     supportsTablet: true,
+    // Lists the app under "Open in" for PDFs, without taking them over.
+    infoPlist: {
+      CFBundleDocumentTypes: [
+        {
+          CFBundleTypeName: "PDF",
+          CFBundleTypeRole: "Viewer",
+          LSHandlerRank: "Alternate",
+          LSItemContentTypes: ["com.adobe.pdf"],
+        },
+      ],
+      LSSupportsOpeningDocumentsInPlace: false,
+    },
   },
   android: {
     package: "com.lunarscribe.app",
@@ -41,6 +53,17 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => ({
       monochromeImage: "./assets/icon/adaptive-monochrome.png",
       backgroundColor: "#181825",
     },
+    // Offers the app under "Open with" for PDFs.
+    intentFilters: [
+      {
+        action: "VIEW",
+        category: ["DEFAULT", "BROWSABLE"],
+        data: [
+          { scheme: "content", mimeType: "application/pdf" },
+          { scheme: "file", mimeType: "application/pdf" },
+        ],
+      },
+    ],
   },
   scheme: [
     "lunarscribe",

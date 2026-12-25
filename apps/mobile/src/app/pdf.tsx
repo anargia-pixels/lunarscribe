@@ -5,15 +5,16 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Typography, useThemeColor } from "heroui-native";
 import { ChevronLeft, PanelRight } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 
 import { DarkmodeToggle } from "@/components/darkmode-toggle";
 import { createPageStartScript } from "@/components/editor-webview";
 import PdfDom from "@/components/pdf-dom";
 import { PressableButton } from "@/components/pressable-button";
 import { useColorPalette } from "@/components/use-color-palette";
-import { readPdfBase64 } from "@/lib/documents-folder";
+import { readPdfChunk, readPdfSize } from "@/lib/documents-folder";
 import { useAppearanceStore } from "@/stores/appearance-store";
+import { usePdfPositionStore } from "@/stores/pdf-position-store";
 
 /** PDFium's binary, which ships as a bundled asset, so PDFs open offline. */
 async function readPdfium() {
@@ -26,6 +27,13 @@ async function readPdfium() {
   return new File(asset.localUri).base64();
 }
 
+/** A PDF may come from anywhere, so it only opens web and mail addresses. */
+async function openUrl(url: string) {
+  if (/^(?:https?:\/\/|mailto:)/iu.test(url)) {
+    await Linking.openURL(url);
+  }
+}
+
 /** A saved PDF, read only; the file list renames, moves, and deletes it. */
 export default function PdfScreen() {
   const router = useRouter();
@@ -34,14 +42,39 @@ export default function PdfScreen() {
   const theme = useAppearanceStore((state) => state.theme);
   const palette = useColorPalette();
   const [isOutlineOpen, setOutlineOpen] = useState(false);
+  const pageColor = useAppearanceStore((state) => state.pdfPageColor);
+  const setPageColor = useAppearanceStore((state) => state.setPdfPageColor);
+  const layout = useAppearanceStore((state) => state.pdfLayout);
+  const setLayout = useAppearanceStore((state) => state.setPdfLayout);
+  const setPosition = usePdfPositionStore((state) => state.setPosition);
+
+  const [initialPosition] = useState(
+    () => usePdfPositionStore.getState().positions[name] ?? null,
+  );
 
   // Only the first page load reads it, so it stays fixed like Expo's initial props.
   const [pageStartScript] = useState(() =>
-    createPageStartScript({ name, theme, palette, isOutlineOpen: false }, [
-      "onOutlineOpenChange",
-      "readPdf",
-      "readPdfium",
-    ]),
+    createPageStartScript(
+      {
+        name,
+        theme,
+        palette,
+        isOutlineOpen: false,
+        pageColor,
+        layout,
+        initialPosition,
+      },
+      [
+        "onOutlineOpenChange",
+        "onPageColorChange",
+        "onLayoutChange",
+        "onPositionChange",
+        "onOpenUrl",
+        "readPdfSize",
+        "readPdfChunk",
+        "readPdfium",
+      ],
+    ),
   );
 
   return (
@@ -82,12 +115,22 @@ export default function PdfScreen() {
         palette={palette}
         isOutlineOpen={isOutlineOpen}
         onOutlineOpenChange={async (open) => setOutlineOpen(open)}
-        readPdf={readPdfBase64}
+        pageColor={pageColor}
+        onPageColorChange={async (next) => setPageColor(next)}
+        layout={layout}
+        onLayoutChange={async (next) => setLayout(next)}
+        initialPosition={initialPosition}
+        onPositionChange={async (position) => setPosition(name, position)}
+        onOpenUrl={openUrl}
+        readPdfSize={readPdfSize}
+        readPdfChunk={readPdfChunk}
         readPdfium={readPdfium}
         dom={{
           useExpoDOMWebView: false,
           injectedJavaScriptBeforeContentLoaded: pageStartScript,
           containerStyle: { flex: 1 },
+          // The text over each page is placed to the pixel, so system text size stays out.
+          textZoom: 100,
           // The viewer scrolls and zooms inside the page.
           bounces: false,
           overScrollMode: "never",

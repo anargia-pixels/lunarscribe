@@ -189,7 +189,9 @@ export function AppSidebar() {
   // The file the title bar names; null while the active buffer has no file yet.
   const activeTarget: FileTarget | null =
     viewedFile !== null
-      ? { kind: "saved", name: viewedFile }
+      ? (externalTargets.find(
+          (target) => target.kind === "external" && target.path === viewedFile,
+        ) ?? { kind: "saved", name: viewedFile })
       : activeBuffer?.externalPath
         ? (externalTargets.find(
             (target) =>
@@ -485,7 +487,7 @@ export function AppSidebar() {
     // An image or PDF in the viewer replaces the active buffer on screen.
     const isActive =
       viewedFile !== null
-        ? target.kind === "saved" && target.name === viewedFile
+        ? (target.kind === "saved" ? target.name : target.path) === viewedFile
         : target.kind === "saved"
           ? target.name === activeBuffer?.fileName
           : target.path === activeBuffer?.externalPath;

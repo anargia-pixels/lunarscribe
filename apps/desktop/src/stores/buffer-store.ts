@@ -8,6 +8,7 @@ import {
   getFileExtension,
   isTextFile,
   isViewedFileName,
+  isPdfFileName,
 } from "@lunarscribe/utils/file-kinds";
 import { isImageFileName, rewriteImageEmbeds } from "@lunarscribe/utils/images";
 import { createOperationQueue } from "@lunarscribe/utils/operation-queue";
@@ -54,7 +55,7 @@ export type TextBuffer = {
 export type BufferStore = {
   buffers: TextBuffer[];
   activeId: string;
-  /** The saved image or PDF shown in place of the active buffer's editor. */
+  /** The image or PDF in the viewer: a saved name, or an external PDF's absolute path. */
   viewedFile: string | null;
   /** File shown when the app last closed, reopened on launch; null for an unsaved buffer. */
   lastOpenedFileName: string | null;
@@ -194,13 +195,19 @@ function moveSavedAccess(fromName: string, toName: string) {
     );
 }
 
-/** Saved file names inside `folder` that have an access time or scroll position. */
+/** Saved file names inside `folder` that have an access time or a remembered position. */
 function trackedNamesInFolder(folder: string) {
   const savedPrefix = fileKey({ kind: "saved", name: "" });
-  const { accessedAt, scrollTops } = useFileAccessStore.getState();
+
+  const { accessedAt, scrollTops, pdfPositions } =
+    useFileAccessStore.getState();
 
   return [
-    ...new Set([...Object.keys(accessedAt), ...Object.keys(scrollTops)]),
+    ...new Set(
+      [accessedAt, scrollTops, pdfPositions].flatMap((entries) =>
+        Object.keys(entries),
+      ),
+    ),
   ].flatMap((key) => {
     const name = key.slice(savedPrefix.length);
 
@@ -900,6 +907,8 @@ export const useBufferStore = create<BufferStore>()(
             externalFiles: state.externalFiles.filter(
               (file) => file.path !== target.path,
             ),
+            viewedFile:
+              state.viewedFile === target.path ? null : state.viewedFile,
           }));
           useFileAccessStore.getState().forgetScrollTops([fileKey(target)]);
         }),
@@ -1040,7 +1049,10 @@ async function renameExternalFile(path: string, title: string) {
     throw new Error("The external file is no longer tracked.");
   }
 
-  await window.lunarscribe.readExternalFile(file.sourcePath ?? path);
+  // Main only renames a file opened this session.
+  await (isPdfFileName(file.name)
+    ? window.lunarscribe.openExternalPdf(file.sourcePath ?? path)
+    : window.lunarscribe.readExternalFile(file.sourcePath ?? path));
 
   const renamed = await window.lunarscribe.renameExternalFile(
     path,
@@ -1056,6 +1068,7 @@ async function renameExternalFile(path: string, title: string) {
     );
 
   useBufferStore.setState((state) => ({
+    viewedFile: state.viewedFile === path ? renamed.path : state.viewedFile,
     externalFiles: state.externalFiles.map((candidate) =>
       candidate.path === path ? renamed : candidate,
     ),
@@ -1067,8 +1080,36 @@ async function renameExternalFile(path: string, title: string) {
   }));
 }
 
+/** Tracks an external PDF and shows it in the viewer, in place of the editor. */
+async function viewExternalPdf(path: string) {
+  const trackedFile = useBufferStore
+    .getState()
+    .externalFiles.find((file) => file.path === path);
+
+  const file = await window.lunarscribe.openExternalPdf(
+    trackedFile?.sourcePath ?? path,
+  );
+
+  useBufferStore.setState((state) => ({
+    externalFiles: state.externalFiles.some(
+      (external) => external.path === file.path,
+    )
+      ? state.externalFiles.map((tracked) =>
+          tracked.path === file.path ? file : tracked,
+        )
+      : [...state.externalFiles, file],
+    viewedFile: file.path,
+  }));
+}
+
 /** Opens one external buffer, retaining its source path and reusing an already-open buffer. */
 async function openExternalFile(path: string) {
+  if (isPdfFileName(path)) {
+    await viewExternalPdf(path);
+
+    return;
+  }
+
   const { buffers, externalFiles } = useBufferStore.getState();
 
   const openBuffer = buffers.find((buffer) => buffer.externalPath === path);

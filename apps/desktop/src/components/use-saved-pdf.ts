@@ -1,9 +1,11 @@
 import type { PdfSource } from "@lunarscribe/components/pdf/pdf-viewer";
 import { useEffect, useState } from "react";
 
+import { openPdf } from "@/lib/open-pdf";
+
 /**
- * The PDF viewer's source for the saved PDF `name`, read again only when that file
- * changes; null while it loads or when no PDF is shown.
+ * The PDF viewer's source for `name`, a saved PDF or an external one by its absolute path,
+ * read again only when that file changes; null while it loads or when no PDF is shown.
  */
 export function useSavedPdf(name: string | null) {
   const [read, setRead] = useState<{ name: string; source: PdfSource } | null>(
@@ -20,7 +22,9 @@ export function useSavedPdf(name: string | null) {
 
     const load = async () => {
       try {
-        const file = await window.lunarscribe.readPdf(name, modifiedAt);
+        const file = await (name.startsWith("/")
+          ? window.lunarscribe.readExternalPdf(name, modifiedAt)
+          : window.lunarscribe.readPdf(name, modifiedAt));
 
         if (!isCurrent || file.status === "unchanged") {
           return;
@@ -31,7 +35,10 @@ export function useSavedPdf(name: string | null) {
           name,
           source:
             file.status === "ready"
-              ? { status: "ready", bytes: file.bytes }
+              ? {
+                  status: "ready",
+                  open: (password) => openPdf(file.bytes, password),
+                }
               : { status: "missing" },
         });
       } catch {

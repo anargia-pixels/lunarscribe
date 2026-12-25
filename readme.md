@@ -168,15 +168,16 @@ process. If this variable is set, Electron can run as Node.js instead of the des
 
 ## Use Lunarscribe
 
-1. Select the new markdown buffer button in the sidebar. This button creates a buffer for
-   writing.
+1. Select the **+** button at the top of the sidebar, then **New note**. This creates a
+   buffer for writing.
 2. Type markdown shortcuts or use the toolbar to apply formats. For example, type `## `
    for a heading or `> ` for a quote.
 3. Press `Ctrl+S` on Linux or `Cmd+S` on macOS to save the active buffer immediately. The
    app also automatically saves changes after two seconds without edits.
 4. Select a saved entry in the sidebar to open it.
 
-To create a drawing, select New drawing in the sidebar.
+To create a drawing or a folder, select the **+** button, then **New drawing** or **New
+folder**. The search bar beside it opens the file search.
 
 To edit an external text file, drag it into the markdown editor. The file appears under
 External files. The app saves edits to the original path.
@@ -196,7 +197,7 @@ To export a text file:
 4. Save the export.
 
 To change color themes and fonts, open Settings → Appearance. To change between the light
-and dark themes, use the dark mode toggle in the sidebar.
+and dark themes, use the dark mode toggle at the bottom of the sidebar.
 
 ### Markdown extensions
 

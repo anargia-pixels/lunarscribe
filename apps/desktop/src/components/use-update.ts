@@ -1,4 +1,4 @@
-import type { SidebarUpdate } from "@lunarscribe/components/sidebar/app-sidebar-header";
+import type { SidebarUpdate } from "@lunarscribe/components/sidebar/app-sidebar-footer";
 import { useEffect } from "react";
 
 import { useUpdateStore } from "@/stores/update-store";

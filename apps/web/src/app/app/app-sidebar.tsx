@@ -6,6 +6,7 @@ import { useSearchShortcut } from "@lunarscribe/components/hooks/use-search-shor
 import { runFileAction } from "@lunarscribe/components/lib/file-feedback";
 import { FileSearchDialog } from "@lunarscribe/components/search/file-search-dialog";
 import { SettingsDialog } from "@lunarscribe/components/settings-dialog/settings-dialog";
+import { AppSidebarFooter } from "@lunarscribe/components/sidebar/app-sidebar-footer";
 import { AppSidebarHeader } from "@lunarscribe/components/sidebar/app-sidebar-header";
 import { SidebarFileItem } from "@lunarscribe/components/sidebar/sidebar-file-item";
 import type {
@@ -435,23 +436,12 @@ export function AppSidebar() {
     <>
       <Sidebar side="left">
         <AppSidebarHeader
-          modKeyLabel={MOD_KEY_LABEL}
           onNewNote={() => createIn("markdown", "")}
           onOpenFile={() => void openPickedFiles()}
           onNewDrawing={() => createIn("drawing", "")}
           onNewFolder={() => setDialog({ kind: "new-folder", parent: "" })}
           onCollapseFolders={collapseFolders}
-          renderSettings={(trigger) => (
-            <SettingsDialog
-              appearancePane={<AppearancePane />}
-              syncingPane={<SyncingPane />}
-              storagePane={<StoragePane />}
-            >
-              {trigger}
-            </SettingsDialog>
-          )}
           onSearch={() => setIsSearchOpen(true)}
-          onToggleTheme={toggleTheme}
         />
         <SidebarContent className="overflow-hidden">
           <SidebarFileList emptyMessage={emptyMessage}>
@@ -483,6 +473,19 @@ export function AppSidebar() {
             </SidebarSavedFilesDropZone>
           </SidebarFileList>
         </SidebarContent>
+        <AppSidebarFooter
+          modKeyLabel={MOD_KEY_LABEL}
+          renderSettings={(trigger) => (
+            <SettingsDialog
+              appearancePane={<AppearancePane />}
+              syncingPane={<SyncingPane />}
+              storagePane={<StoragePane />}
+            >
+              {trigger}
+            </SettingsDialog>
+          )}
+          onToggleTheme={toggleTheme}
+        />
         {dialog?.kind === "rename" && (
           <RenameFileDialog
             key={fileKey(dialog.target)}

@@ -5,6 +5,7 @@ import { RenameFileDialog } from "@lunarscribe/components/file-dialog/rename-fil
 import { runFileAction } from "@lunarscribe/components/lib/file-feedback";
 import { FileSearchDialog } from "@lunarscribe/components/search/file-search-dialog";
 import { SettingsDialog } from "@lunarscribe/components/settings-dialog/settings-dialog";
+import { AppSidebarFooter } from "@lunarscribe/components/sidebar/app-sidebar-footer";
 import { AppSidebarHeader } from "@lunarscribe/components/sidebar/app-sidebar-header";
 import { SidebarFileItem } from "@lunarscribe/components/sidebar/sidebar-file-item";
 import type {
@@ -539,29 +540,14 @@ export function AppSidebar() {
     <>
       <Sidebar side="left">
         <AppSidebarHeader
-          modKeyLabel={window.lunarscribe.platform === "darwin" ? "⌘" : "Ctrl"}
           version={__APP_VERSION__}
           onNewNote={() => createIn("markdown", "")}
           onNewDrawing={() => createIn("drawing", "")}
           onNewFolder={() => setDialog({ kind: "new-folder", parent: "" })}
           onCollapseFolders={collapseFolders}
-          renderSettings={(trigger) => (
-            <SettingsDialog
-              appearancePane={<AppearancePane />}
-              keybindsPane={<KeybindsPane />}
-              syncingPane={<SyncingPane />}
-              storagePane={<StoragePane />}
-              aboutPane={<AboutPane />}
-            >
-              {trigger}
-            </SettingsDialog>
-          )}
           onSearch={() => setIsSearchOpen(true)}
-          onToggleTheme={toggleTheme}
-          update={update}
           keybinds={{
             search: toKeybind(appHotkeys["file.search"].hotkey),
-            theme: toKeybind(appHotkeys["view.theme"].hotkey),
           }}
         />
         <SidebarContent className="overflow-hidden">
@@ -594,6 +580,23 @@ export function AppSidebar() {
             </SidebarSavedFilesDropZone>
           </SidebarFileList>
         </SidebarContent>
+        <AppSidebarFooter
+          modKeyLabel={window.lunarscribe.platform === "darwin" ? "⌘" : "Ctrl"}
+          renderSettings={(trigger) => (
+            <SettingsDialog
+              appearancePane={<AppearancePane />}
+              keybindsPane={<KeybindsPane />}
+              syncingPane={<SyncingPane />}
+              storagePane={<StoragePane />}
+              aboutPane={<AboutPane />}
+            >
+              {trigger}
+            </SettingsDialog>
+          )}
+          onToggleTheme={toggleTheme}
+          update={update}
+          keybinds={{ theme: toKeybind(appHotkeys["view.theme"].hotkey) }}
+        />
         <SidebarResizeRail
           width={sidebarWidth}
           onWidthChange={setSidebarWidth}

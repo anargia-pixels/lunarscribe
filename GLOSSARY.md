@@ -264,7 +264,7 @@ and a T3 skin's may bring its own styles, such as a background behind the editor
 _Avoid_: skin (except as T3 Skins' own name for its files), custom theme, user theme
 
 **Dark mode toggle**:
-The header button that flips between light and dark themes in one click. It is
+The sidebar footer button that flips between light and dark themes in one click. It is
 the only way the theme changes in Lunarscribe. It never changes the color
 theme.
 _Avoid_: mode toggle, theme toggle, dark switch, theme dropdown, theme picker

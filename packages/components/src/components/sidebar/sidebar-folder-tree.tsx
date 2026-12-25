@@ -1,5 +1,4 @@
 import {
-  ArrowRight01Icon,
   Delete02Icon,
   FileAddIcon,
   Folder01Icon,
@@ -147,11 +146,6 @@ function SidebarFolderItem({
             }
             onContextMenu={() => onMenuChange(key, true, null)}
           >
-            <HugeiconsIcon
-              icon={ArrowRight01Icon}
-              strokeWidth={2}
-              className="text-muted-foreground transition-transform duration-200 in-data-panel-open:rotate-90 motion-reduce:transition-none"
-            />
             {isOpen ? (
               <HugeiconsIcon icon={FolderOpenIcon} strokeWidth={2} />
             ) : (

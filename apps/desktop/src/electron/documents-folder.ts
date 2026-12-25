@@ -270,6 +270,7 @@ export function registerDocumentsFolder() {
         const stem =
           toFileStem(basename(path, extname(path))).replace(/^\.+/u, "") ||
           "document";
+
         const name = availableName("", stem, extname(path), null);
 
         await copyFile(path, pathOf(name), constants.COPYFILE_EXCL);

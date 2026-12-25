@@ -206,18 +206,18 @@ export function OutlineMenu({
   headings,
   activeKey,
   onSelect,
+  emptyText = "Headings in this note appear here.",
 }: {
   headings: HeadingAnchor[];
   activeKey: NodeKey | null;
   onSelect: (key: NodeKey) => void;
+  emptyText?: string;
 }) {
   const [folded, setFolded] = useState<ReadonlySet<NodeKey>>(new Set());
 
   if (!headings.length) {
     return (
-      <p className="text-muted-foreground px-2 py-1 text-xs">
-        Headings in this note appear here.
-      </p>
+      <p className="text-muted-foreground px-2 py-1 text-xs">{emptyText}</p>
     );
   }
 
@@ -256,7 +256,7 @@ export function OutlineMenu({
 }
 
 /**
- * Outline of a markdown buffer's headings on the right of the window, as a
+ * Outline of a markdown buffer's headings, or a PDF's table of contents, on the right of the window, as a
  * branched menu colored like the editor's headings. It has
  * its own sidebar provider, so it opens independently of the left sidebar;
  * the app owns `open`, `width` (in CSS pixels) and the shortcut that toggles it.
@@ -269,6 +269,7 @@ export function OutlineSidebar({
   headings,
   activeKey,
   onSelect,
+  emptyText,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -277,6 +278,7 @@ export function OutlineSidebar({
   headings: HeadingAnchor[];
   activeKey: NodeKey | null;
   onSelect: (key: NodeKey) => void;
+  emptyText?: string;
 }) {
   const sidebarStyle: CSSProperties & Record<"--sidebar-width", string> = {
     "--sidebar-width": `${width}px`,
@@ -304,6 +306,7 @@ export function OutlineSidebar({
               headings={headings}
               activeKey={activeKey}
               onSelect={onSelect}
+              emptyText={emptyText}
             />
           </div>
         </SidebarContent>

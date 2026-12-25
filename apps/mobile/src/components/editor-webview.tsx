@@ -58,13 +58,9 @@ function openBuffer(buffer: TextBuffer): OpenedBuffer {
  * whose Android bridge attaches after the page script has looked for them. Later
  * props still arrive through Expo as `$$props`.
  */
-function createPageStartScript(
-  props: Omit<
-    EditorDomProps,
-    "onChange" | "onOutlineOpenChange" | "resolveImage" | "dom"
-  >,
-  actions: string[],
-) {
+export function createPageStartScript<
+  Props extends Pick<EditorDomProps, "theme" | "palette">,
+>(props: Props, actions: string[]) {
   const initialProps = { names: actions, props };
 
   return [

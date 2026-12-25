@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import type { FileFinder, GrepCursor } from "@ff-labs/fff-node";
+import { isPdfFileName } from "@lunarscribe/utils/file-kinds";
 import type { FileSearchMatch } from "@lunarscribe/utils/file-search";
 import { app, ipcMain } from "electron";
 
@@ -150,6 +151,13 @@ export function registerFileSearch(folder: string) {
       const searchQuery = query.trim();
 
       if (isContentSearch && searchQuery) {
+        // PDFs are binary, so only their names are searchable.
+        for (const name of savedNames) {
+          if (isPdfFileName(name)) {
+            savedNames.delete(name);
+          }
+        }
+
         return searchFileContent(fileFinder, searchQuery, savedNames);
       }
 

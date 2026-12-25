@@ -1,13 +1,29 @@
-import { existsSync, mkdirSync, watch } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { constants, existsSync, mkdirSync, watch } from "node:fs";
+import {
+  copyFile,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import {
+  basename,
+  dirname,
+  extname,
+  isAbsolute,
+  join,
+  relative,
+} from "node:path";
 
 import {
   getFileExtension,
+  isPdfFileName,
+  isViewedFileName,
   stemOf,
   toFileStem,
 } from "@lunarscribe/utils/file-kinds";
-import { isImageFileName, splitImageFileName } from "@lunarscribe/utils/images";
 import { createOperationQueue } from "@lunarscribe/utils/operation-queue";
 import {
   baseNameOf,
@@ -18,19 +34,18 @@ import {
 import { Debouncer } from "@tanstack/pacer/debouncer";
 import { app, BrowserWindow, ipcMain, shell } from "electron";
 
+import type { PdfFile } from "../lib/bridge";
 import { registerFileSearch } from "./file-search";
 import { registerFileWatcher } from "./file-watcher";
 import { registerImages } from "./images";
 import { listSavedEntries, resolveSavedPath } from "./saved-path";
 import { registerSync } from "./sync/sync-service";
 
-/** A saved file's extension, kept when it moves; images keep theirs as written. */
+/** A saved file's extension, kept when it moves; images and PDFs keep theirs as written. */
 function extensionOf(name: string) {
   return (
     getFileExtension(name) ??
-    (isImageFileName(name)
-      ? splitImageFileName(baseNameOf(name)).extension
-      : "")
+    (isViewedFileName(name) ? name.slice(name.lastIndexOf(".")) : "")
   );
 }
 
@@ -184,14 +199,14 @@ export function registerDocumentsFolder() {
   );
   ipcMain.handle("images:rename", (_event, name: string, title: string) =>
     queueFileOperation(folder, async () => {
-      if (!isImageFileName(name)) {
-        throw new Error("Only images are renamed in place.");
+      if (!isViewedFileName(name)) {
+        throw new Error("Only images and PDFs are renamed in place.");
       }
 
       const stem = toFileStem(title);
 
       if (!stem || stem.startsWith(".")) {
-        throw new Error("Enter a name for the image.");
+        throw new Error("Enter a name for the file.");
       }
 
       const renamed = availableName(
@@ -206,6 +221,62 @@ export function registerDocumentsFolder() {
       }
 
       return renamed;
+    }),
+  );
+  ipcMain.handle(
+    "pdf:read",
+    (_event, name: string, knownModifiedAt: number | null) =>
+      queueFileOperation(folder, async (): Promise<PdfFile> => {
+        if (!isPdfFileName(name)) {
+          throw new Error("Only PDFs are read for the PDF viewer.");
+        }
+
+        const path = pathOf(name);
+
+        if (!existsSync(path)) {
+          return { status: "missing" };
+        }
+
+        const { mtimeMs } = await stat(path);
+
+        return mtimeMs === knownModifiedAt
+          ? { status: "unchanged" }
+          : {
+              status: "ready",
+              bytes: new Uint8Array(await readFile(path)),
+              modifiedAt: mtimeMs,
+            };
+      }),
+  );
+  ipcMain.handle("pdf:import", (_event, paths: string[]) =>
+    queueFileOperation(folder, async () => {
+      const names: string[] = [];
+
+      for (const path of paths) {
+        if (!isPdfFileName(path)) {
+          throw new Error(`“${basename(path)}” isn't a PDF.`);
+        }
+
+        // A PDF already in the documents folder is opened where it is.
+        const inside = relative(folder, path);
+
+        if (!inside.startsWith("..") && !isAbsolute(inside)) {
+          names.push(inside);
+
+          continue;
+        }
+
+        // A leading dot would hide the copy from the sidebar.
+        const stem =
+          toFileStem(basename(path, extname(path))).replace(/^\.+/u, "") ||
+          "document";
+        const name = availableName("", stem, extname(path), null);
+
+        await copyFile(path, pathOf(name), constants.COPYFILE_EXCL);
+        names.push(name);
+      }
+
+      return names;
     }),
   );
   ipcMain.handle("files:delete", (_event, name: string, permanent: boolean) =>

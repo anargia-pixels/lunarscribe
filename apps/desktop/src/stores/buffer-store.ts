@@ -7,6 +7,7 @@ import {
   stemOf,
   getFileExtension,
   isTextFile,
+  isViewedFileName,
 } from "@lunarscribe/utils/file-kinds";
 import { isImageFileName, rewriteImageEmbeds } from "@lunarscribe/utils/images";
 import { createOperationQueue } from "@lunarscribe/utils/operation-queue";
@@ -53,8 +54,8 @@ export type TextBuffer = {
 export type BufferStore = {
   buffers: TextBuffer[];
   activeId: string;
-  /** Saved image shown in the image viewer in place of the active buffer, or null. */
-  viewedImage: string | null;
+  /** The saved image or PDF shown in place of the active buffer's editor. */
+  viewedFile: string | null;
   /** File shown when the app last closed, reopened on launch; null for an unsaved buffer. */
   lastOpenedFileName: string | null;
   externalFiles: ExternalFile[];
@@ -384,7 +385,7 @@ export const useBufferStore = create<BufferStore>()(
     (set, get) => ({
       buffers: [initialBuffer],
       activeId: initialBuffer.id,
-      viewedImage: null,
+      viewedFile: null,
       lastOpenedFileName: null,
       externalFiles: [],
       lastOpenedExternalPath: null,
@@ -591,8 +592,8 @@ export const useBufferStore = create<BufferStore>()(
         queueOperation(fileKey({ kind: "saved", name }), async () => {
           await bufferRestored;
 
-          if (isImageFileName(name)) {
-            set({ viewedImage: name });
+          if (isViewedFileName(name)) {
+            set({ viewedFile: name });
 
             return;
           }
@@ -635,7 +636,7 @@ export const useBufferStore = create<BufferStore>()(
               buffer.id === blank.id ? { ...buffer, folder } : buffer,
             ),
             activeId: blank.id,
-            viewedImage: null,
+            viewedFile: null,
           }));
 
           return;
@@ -667,7 +668,7 @@ export const useBufferStore = create<BufferStore>()(
         set((state) => ({
           buffers: [...state.buffers, buffer],
           activeId: buffer.id,
-          viewedImage: null,
+          viewedFile: null,
         }));
       },
 
@@ -686,8 +687,8 @@ export const useBufferStore = create<BufferStore>()(
                 fileKey({ kind: "saved", name: buffer?.fileName ?? name }),
               ]);
 
-            if (get().viewedImage === name) {
-              set({ viewedImage: null });
+            if (get().viewedFile === name) {
+              set({ viewedFile: null });
             }
           },
         ),
@@ -718,11 +719,12 @@ export const useBufferStore = create<BufferStore>()(
 
             moveSavedAccess(current, moved);
 
-            if (isImageFileName(current) && moved !== current) {
-              movedImage = moved;
+            if (isViewedFileName(current) && moved !== current) {
+              // Only images are embedded, so only their moves update notes.
+              movedImage = isImageFileName(current) ? moved : null;
               set((state) => ({
-                viewedImage:
-                  state.viewedImage === current ? moved : state.viewedImage,
+                viewedFile:
+                  state.viewedFile === current ? moved : state.viewedFile,
               }));
             }
           },
@@ -771,10 +773,10 @@ export const useBufferStore = create<BufferStore>()(
                   }
                 : buffer;
             }),
-            viewedImage:
-              state.viewedImage !== null && isInFolder(state.viewedImage, path)
-                ? replaceFolder(state.viewedImage, path, renamed)
-                : state.viewedImage,
+            viewedFile:
+              state.viewedFile !== null && isInFolder(state.viewedFile, path)
+                ? replaceFolder(state.viewedFile, path, renamed)
+                : state.viewedFile,
           }));
           moveFolderAccess(path, renamed);
 
@@ -813,16 +815,16 @@ export const useBufferStore = create<BufferStore>()(
                 ? { ...buffer, folder: "" }
                 : buffer,
             ),
-            viewedImage:
-              state.viewedImage !== null && isInFolder(state.viewedImage, path)
+            viewedFile:
+              state.viewedFile !== null && isInFolder(state.viewedFile, path)
                 ? null
-                : state.viewedImage,
+                : state.viewedFile,
           }));
         }),
 
       renameFile: async (target, rawTitle) => {
-        if (target.kind === "saved" && isImageFileName(target.name)) {
-          await renameImage(target.name, rawTitle);
+        if (target.kind === "saved" && isViewedFileName(target.name)) {
+          await renameViewedFile(target.name, rawTitle);
 
           return;
         }
@@ -913,19 +915,19 @@ export const useBufferStore = create<BufferStore>()(
   ),
 );
 
-/** Renames a saved image in place, then points the embeds of it at the new name. */
-async function renameImage(name: string, title: string) {
+/** Renames a saved image or PDF in place; an image's embeds then point at the new name. */
+async function renameViewedFile(name: string, title: string) {
   let renamed = name;
 
   await queueOperation(fileKey({ kind: "saved", name }), async () => {
     renamed = await window.lunarscribe.renameImage(name, title);
     moveSavedAccess(name, renamed);
     useBufferStore.setState((state) => ({
-      viewedImage: state.viewedImage === name ? renamed : state.viewedImage,
+      viewedFile: state.viewedFile === name ? renamed : state.viewedFile,
     }));
   });
 
-  if (renamed !== name) {
+  if (isImageFileName(name) && renamed !== name) {
     await updateImageEmbeds(name, renamed);
   }
 }
@@ -1002,7 +1004,7 @@ async function openSavedFile(name: string) {
   const open = findFileBuffer({ kind: "saved", name });
 
   if (open) {
-    useBufferStore.setState({ activeId: open.id, viewedImage: null });
+    useBufferStore.setState({ activeId: open.id, viewedFile: null });
 
     return;
   }
@@ -1024,7 +1026,7 @@ async function openSavedFile(name: string) {
   useBufferStore.setState((state) => ({
     buffers: [...state.buffers, buffer],
     activeId: buffer.id,
-    viewedImage: null,
+    viewedFile: null,
   }));
 }
 
@@ -1072,7 +1074,7 @@ async function openExternalFile(path: string) {
   const openBuffer = buffers.find((buffer) => buffer.externalPath === path);
 
   if (openBuffer) {
-    useBufferStore.setState({ activeId: openBuffer.id, viewedImage: null });
+    useBufferStore.setState({ activeId: openBuffer.id, viewedFile: null });
 
     return;
   }
@@ -1090,7 +1092,7 @@ async function openExternalFile(path: string) {
     );
 
     if (existingBuffer) {
-      return { activeId: existingBuffer.id, viewedImage: null };
+      return { activeId: existingBuffer.id, viewedFile: null };
     }
 
     const buffer: TextBuffer = {
@@ -1123,7 +1125,7 @@ async function openExternalFile(path: string) {
           )
         : [...state.externalFiles, externalFile],
       activeId: buffer.id,
-      viewedImage: null,
+      viewedFile: null,
     };
   });
 }

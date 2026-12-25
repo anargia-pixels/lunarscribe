@@ -3,6 +3,7 @@ import type { EditorKind } from "@lunarscribe/utils/file-kinds";
 import {
   BUFFER_EXTENSIONS,
   getFileExtension,
+  isViewedFileName,
   kindOf,
   stemOf,
   toBufferTitle,
@@ -337,12 +338,13 @@ export const useBufferStore = create<BufferStore>()((set, get) => ({
   },
 
   renameFile: async (name, rawTitle) => {
-    if (isImageFileName(name)) {
-      const renamed = await documentsFolder.renameImage(name, rawTitle);
+    if (isViewedFileName(name)) {
+      const renamed = await documentsFolder.renameViewedFile(name, rawTitle);
 
       get().refreshFiles();
 
-      if (renamed !== name) {
+      // Only images are embedded, so only their renames update notes.
+      if (isImageFileName(name) && renamed !== name) {
         await updateImageEmbeds(name, renamed);
       }
 

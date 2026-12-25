@@ -1,14 +1,16 @@
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { getFileExtension } from "@lunarscribe/utils/file-kinds";
-import { isImageFileName } from "@lunarscribe/utils/images";
+import {
+  getFileExtension,
+  isViewedFileName,
+} from "@lunarscribe/utils/file-kinds";
 import { isSafeSavedPath, joinSavedPath } from "@lunarscribe/utils/saved-paths";
 import type { SavedEntries } from "@lunarscribe/utils/saved-paths";
 
-/** Files the sidebar lists: markdown, drawings, and the images notes embed. */
+/** Files the sidebar lists: markdown, drawings, images, and PDFs. */
 export function isListedFileName(name: string) {
-  return getFileExtension(name) !== null || isImageFileName(name);
+  return getFileExtension(name) !== null || isViewedFileName(name);
 }
 
 /** The disk path of a saved file or folder; rejects names that would leave `folder`. */
@@ -23,7 +25,7 @@ export function resolveSavedPath(folder: string, name: string) {
 /**
  * Saved files and folders under `folder`, named by their relative paths. Hidden entries,
  * such as `.git`, are skipped, and symlinked folders are never followed. `isListed`
- * picks the files by name: markdown, drawings, and images unless set.
+ * picks the files by name: markdown, drawings, images, and PDFs unless set.
  */
 export async function listSavedEntries(
   folder: string,

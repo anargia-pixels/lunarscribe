@@ -6,3 +6,9 @@ declare module "*.html" {
 
 /** Uniwind compiles the global stylesheet; importing it has no exports. */
 declare module "*.css";
+
+/** Metro resolves a bundled WebAssembly file to an asset module ID. */
+declare module "*.wasm" {
+  const asset: number;
+  export default asset;
+}

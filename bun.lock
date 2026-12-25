@@ -27,6 +27,7 @@
         "react-dom": "catalog:",
       },
       "devDependencies": {
+        "@embedpdf/pdfium": "catalog:",
         "@lunarscribe/components": "workspace:*",
         "@lunarscribe/utils": "workspace:*",
         "@tailwindcss/vite": "catalog:",
@@ -48,6 +49,7 @@
       "name": "mobile",
       "version": "0.13.58",
       "dependencies": {
+        "@embedpdf/pdfium": "catalog:",
         "@expo-google-fonts/pixelify-sans": "^0.4.2",
         "@expo-google-fonts/poppins": "^0.4.1",
         "@expo-google-fonts/roboto-mono": "^0.4.2",
@@ -150,6 +152,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@base-ui/react": "catalog:",
+        "@embedpdf/pdfium": "catalog:",
         "@excalidraw/excalidraw": "catalog:",
         "@hugeicons/core-free-icons": "catalog:",
         "@hugeicons/react": "catalog:",
@@ -236,6 +239,7 @@
   "catalog": {
     "@base-ui/react": "^1.9.0",
     "@cloudflare/workers-types": "^5.20261217.1",
+    "@embedpdf/pdfium": "^2.15.1",
     "@excalidraw/excalidraw": "^0.18.1",
     "@ff-labs/fff-node": "0.11.0",
     "@hugeicons/core-free-icons": "^4.5.0",
@@ -564,6 +568,8 @@
     "@electron/universal": ["@electron/universal@2.0.3", "", { "dependencies": { "@electron/asar": "^3.3.1", "@malept/cross-spawn-promise": "^2.0.0", "debug": "^4.3.1", "dir-compare": "^4.2.0", "fs-extra": "^11.1.1", "minimatch": "^9.0.3", "plist": "^3.1.0" } }, "sha512-Wn9sPYIVFRFl5HmwMJkARCCf7rqK/EurkfQ/rJZ14mHP3iYTjZSIOSVonEAnhWeAXwtw7zOekGRlc6yTtZ0t+g=="],
 
     "@electron/windows-sign": ["@electron/windows-sign@1.2.2", "", { "dependencies": { "cross-dirname": "^0.1.0", "debug": "^4.3.4", "fs-extra": "^11.1.1", "minimist": "^1.2.8", "postject": "^1.0.0-alpha.6" }, "bin": { "electron-windows-sign": "bin/electron-windows-sign.js" } }, "sha512-dfZeox66AvdPtb2lD8OsIIQh12Tp0GNCRUDfBHIKGpbmopZto2/A8nSpYYLoedPIHpqkeblZ/k8OV0Gy7PYuyQ=="],
+
+    "@embedpdf/pdfium": ["@embedpdf/pdfium@2.15.1", "", {}, "sha512-qDH4gEkGSQT0iM+07Hpm3LyvoB7PEFbW3Qyk6+LPkEYLJYfHagkHM1OzYlDq2EDOhJRguykTkzdMOT3/w27x5Q=="],
 
     "@emnapi/core": ["@emnapi/core@2.0.0-beta.2", "", { "dependencies": { "@emnapi/wasi-threads": "2.2.0", "tslib": "^2.4.0" } }, "sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A=="],
 

@@ -1,15 +1,14 @@
 import {
   type FileExtension,
   getFileExtension,
+  isPdfFileName,
+  isSyncedFileName,
+  isViewedFileName,
   stemOf,
   toFileStem,
 } from "@lunarscribe/utils/file-kinds";
 import type { FileSearchMatch } from "@lunarscribe/utils/file-search";
-import {
-  imageMimeType,
-  isImageFileName,
-  splitImageFileName,
-} from "@lunarscribe/utils/images";
+import { imageMimeType, isImageFileName } from "@lunarscribe/utils/images";
 import { createOperationQueue } from "@lunarscribe/utils/operation-queue";
 import {
   baseNameOf,
@@ -77,13 +76,11 @@ function availableName(
   return name;
 }
 
-/** A saved file's extension, kept when it moves; images keep theirs as written. */
+/** A saved file's extension, kept when it moves; images and PDFs keep theirs as written. */
 function extensionOf(name: string) {
   return (
     getFileExtension(name) ??
-    (isImageFileName(name)
-      ? splitImageFileName(baseNameOf(name)).extension
-      : "")
+    (isViewedFileName(name) ? name.slice(name.lastIndexOf(".")) : "")
   );
 }
 
@@ -115,11 +112,11 @@ function ensureFolder() {
 
 /**
  * Saved files and folders, named by their paths and sorted; hidden entries are skipped.
- * `isListed` picks the files by name: markdown, drawings, and images unless set.
+ * `isListed` picks the files by name: markdown, drawings, images, and PDFs unless set.
  */
 export function listEntries(
   isListed = (name: string) =>
-    getFileExtension(name) !== null || isImageFileName(name),
+    getFileExtension(name) !== null || isViewedFileName(name),
 ): SavedEntries {
   ensureFolder();
 
@@ -149,7 +146,7 @@ export function listEntries(
   return entries;
 }
 
-/** Saved notes, drawings, and image paths, sorted. */
+/** Saved notes, drawings, image, and PDF paths, sorted. */
 export function listFiles() {
   return listEntries().files;
 }
@@ -166,6 +163,36 @@ export async function readImageDataUrl(name: string) {
   return file.exists
     ? `data:${imageMimeType(name)};base64,${await file.base64()}`
     : null;
+}
+
+/** A saved PDF as base64 for the PDF page, or null when it is missing. */
+export function readPdfBase64(name: string) {
+  return queueFileOperation(FOLDER_KEY, async () => {
+    const file = fileOf(name);
+
+    return file.exists ? file.base64() : null;
+  });
+}
+
+/** Copies a picked PDF into the top folder, never over another file; returns its name. */
+export function importPdf(picked: File) {
+  return queueFileOperation(FOLDER_KEY, async () => {
+    ensureFolder();
+
+    const title = picked.name.replace(/\.pdf$/iu, "");
+
+    const name = availableName(
+      "",
+      toFileStem(title).replace(/^\.+/u, "") || "document",
+      ".pdf",
+      null,
+    );
+
+    // Read and written, since a picked `content:` URI cannot always be copied.
+    fileOf(name).write(await picked.bytes());
+
+    return name;
+  });
 }
 
 export function readFile(name: string) {
@@ -227,13 +254,13 @@ export function moveFile(name: string, parent: string) {
   });
 }
 
-/** Renames a saved image to `<title><its extension>` in its folder; returns its new name. */
-export function renameImage(name: string, title: string) {
+/** Renames a saved image or PDF to `<title><its extension>` in its folder; returns its new name. */
+export function renameViewedFile(name: string, title: string) {
   return queueFileOperation(FOLDER_KEY, async () => {
     const stem = toFileStem(title);
 
     if (!stem || stem.startsWith(".")) {
-      throw new Error("Enter a name for the image.");
+      throw new Error("Enter a name for the file.");
     }
 
     const renamed = availableName(
@@ -330,7 +357,9 @@ export function readSyncedFiles(name: string | null) {
   return queueFileOperation(FOLDER_KEY, async () => {
     const records: SavedFileRecord[] = [];
 
-    for (const candidate of name === null ? listFiles() : [name]) {
+    const names = name === null ? listEntries(isSyncedFileName).files : [name];
+
+    for (const candidate of names) {
       const record = await readRecord(candidate);
 
       if (record) {
@@ -394,8 +423,12 @@ export async function searchFiles(query: string): Promise<FileSearchMatch[]> {
       continue;
     }
 
-    // Drawings are scene JSON and images are bytes; only their names are searchable.
-    if (getFileExtension(name) === ".draw" || isImageFileName(name)) {
+    // Drawings are scene JSON, images and PDFs are bytes; only their names are searchable.
+    if (
+      getFileExtension(name) === ".draw" ||
+      isImageFileName(name) ||
+      isPdfFileName(name)
+    ) {
       continue;
     }
 

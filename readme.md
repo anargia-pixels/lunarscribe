@@ -57,6 +57,10 @@ file storage, Excalidraw drawings, and PDF and DOCX export.
   BMP, and ICO files. Images appear in the sidebar with notes: select one to view it, and
   rename, move, or drag it onto a folder like a note. Renaming or moving an image updates
   the notes that embed it. Images sync with notes and drawings.
+- **PDFs:** Choose **+ → Import PDF**, or drop a PDF on the desktop app. The PDF viewer
+  shows the pages in one scroll with zoom, and the outline lists the PDF's table of
+  contents; select an entry to jump there. PDFium renders the pages on your device. PDFs
+  do not sync yet, and the viewer has no text search or selection.
 - **Drawings:** The app has an Excalidraw canvas to create and edit drawings. Lunarscribe
   saves drawing scenes as local `.draw` files.
 - **Frontmatter:** A buffer's markdown can start with frontmatter, a block of YAML

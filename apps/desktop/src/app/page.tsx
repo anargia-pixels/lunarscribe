@@ -8,6 +8,7 @@ import { ImageViewer } from "@lunarscribe/components/editor/image-viewer";
 import { MarkdownEditor } from "@lunarscribe/components/editor/markdown-editor";
 import { Hint } from "@lunarscribe/components/hint/hint";
 import { THEME_CSS_HOOKS } from "@lunarscribe/components/lib/theme-css";
+import { PdfViewer } from "@lunarscribe/components/pdf/pdf-viewer";
 import {
   Alert,
   AlertDescription,
@@ -16,7 +17,10 @@ import {
 import { Button } from "@lunarscribe/components/ui/button";
 import { SidebarTrigger } from "@lunarscribe/components/ui/sidebar";
 import { TooltipProvider } from "@lunarscribe/components/ui/tooltip";
-import { BUFFER_EXTENSIONS } from "@lunarscribe/utils/file-kinds";
+import {
+  BUFFER_EXTENSIONS,
+  isPdfFileName,
+} from "@lunarscribe/utils/file-kinds";
 import { useAppHotkeys } from "@tanstack/react-hotkeys";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
@@ -26,8 +30,10 @@ import {
   useEditorImages,
   useSavedImageSource,
 } from "@/components/use-editor-images";
+import { useSavedPdf } from "@/components/use-saved-pdf";
 import { openFileLink, takeLinkedSection } from "@/lib/file-links";
 import { keybindKeys } from "@/lib/keybinds";
+import { openPdf } from "@/lib/open-pdf";
 import { useAppearanceStore } from "@/stores/appearance-store";
 import { bufferFileKey, useBufferStore } from "@/stores/buffer-store";
 import { useFileAccessStore } from "@/stores/file-access-store";
@@ -129,8 +135,11 @@ export default function Page() {
 
   const isSyncing = useSyncStore((state) => state.isBusy);
 
-  const viewedImage = useBufferStore((state) => state.viewedImage);
+  const viewedFile = useBufferStore((state) => state.viewedFile);
+  const viewedPdf = viewedFile && isPdfFileName(viewedFile) ? viewedFile : null;
+  const viewedImage = viewedPdf ? null : viewedFile;
   const viewedImageSource = useSavedImageSource(viewedImage);
+  const viewedPdfSource = useSavedPdf(viewedPdf);
 
   const images = useEditorImages(
     buffer?.fileName ?? null,
@@ -169,9 +178,13 @@ export default function Page() {
   const fileName =
     buffer.fileName ?? `${buffer.title}${BUFFER_EXTENSIONS[buffer.kind]}`;
 
+  // The outline follows a markdown buffer's headings or a PDF's table of contents.
+  const hasOutline =
+    viewedPdf !== null || (viewedFile === null && buffer.kind === "markdown");
+
   const filePath =
-    viewedImage !== null
-      ? `lunarscribe / ${viewedImage}`
+    viewedFile !== null
+      ? `lunarscribe / ${viewedFile}`
       : (buffer.externalPath ?? `lunarscribe / ${fileName}`);
 
   // Editors read the content once on mount; the key remounts them for a new one.
@@ -207,12 +220,12 @@ export default function Page() {
             </Button>
           </Hint>
           <output className="text-muted-foreground ml-1 shrink-0">
-            {viewedImage === null && buffer.fileName && !buffer.externalPath
+            {viewedFile === null && buffer.fileName && !buffer.externalPath
               ? syncMessage(isSyncing, hasSyncedSuccessfully)
               : null}
           </output>
           {/* Pinned to the window, so it stays put as the outline opens and closes. */}
-          {viewedImage === null && buffer.kind === "markdown" && (
+          {hasOutline && (
             <Hint
               label="Toggle outline"
               side="bottom"
@@ -241,7 +254,17 @@ export default function Page() {
           </AlertDescription>
         </Alert>
       )}
-      {viewedImage !== null ? (
+      {viewedPdf !== null ? (
+        <EditorFileDropZone>
+          <PdfViewer
+            key={viewedPdf}
+            name={viewedPdf}
+            source={viewedPdfSource}
+            openPdf={openPdf}
+            onOutlineChange={setOutline}
+          />
+        </EditorFileDropZone>
+      ) : viewedImage !== null ? (
         <ImageViewer name={viewedImage} source={viewedImageSource} />
       ) : buffer.kind === "drawing" ? (
         <EditorFileDropZone isDrawing>

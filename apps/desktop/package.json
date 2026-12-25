@@ -24,6 +24,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@embedpdf/pdfium": "catalog:",
     "@lunarscribe/components": "workspace:*",
     "@lunarscribe/utils": "workspace:*",
     "@tailwindcss/vite": "catalog:",

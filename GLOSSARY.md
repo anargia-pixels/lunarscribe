@@ -139,6 +139,13 @@ The read-only view that shows a saved image in place of the markdown editor when
 selected in the sidebar.
 _Avoid_: image preview, lightbox, image editor
 
+**PDF viewer**:
+The read-only view that shows a saved PDF in place of the markdown editor: its pages in
+one scroll, fitted to the width, with zoom and a page number. The outline sidebar lists
+the PDF's table of contents. PDFs are copied in with Import PDF (or by drop on desktop)
+and are not synced.
+_Avoid_: PDF reader, PDF preview, PDF editor
+
 **Inline format**:
 A style applied to a run of text: bold, italic, strikethrough, or inline code.
 _Avoid_: text style, mark
@@ -193,11 +200,11 @@ _Avoid_: drawer, nav, side panel
 
 **Outline sidebar**:
 The collapsible panel on the right of the window listing the active buffer's
-headings as a branched menu: sub-headings branch off a line under their heading,
+headings, or the shown PDF's table of contents, as a branched menu: sub-headings branch off a line under their heading,
 the lines to the caret's section are highlighted, a chevron folds a heading's
 branch, and headings are colored like the editor's. Clicking a heading moves the
-caret to it. It shows only for markdown
-buffers, and Ctrl+Alt+B (⌘+Alt+B on macOS), its rail, or the outline trigger on
+caret to it, or scrolls the PDF to that spot. It shows only for markdown
+buffers and PDFs, and Ctrl+Alt+B (⌘+Alt+B on macOS), its rail, or the outline trigger on
 the right of the header opens and collapses it. The mobile app shows the same list
 in a sheet from the left, opened from its editor header.
 _Avoid_: outline panel, table of contents, TOC, right sidebar

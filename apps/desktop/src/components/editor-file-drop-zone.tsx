@@ -1,8 +1,11 @@
-import { isTextFile } from "@lunarscribe/utils/file-kinds";
+import { toast } from "@lunarscribe/components/ui/toast";
+import { errorMessage } from "@lunarscribe/utils/error-message";
+import { isPdfFileName, isTextFile } from "@lunarscribe/utils/file-kinds";
 import { isImageFileName } from "@lunarscribe/utils/images";
 import { useEffect, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
 
+import { withoutIpcPrefix } from "@/lib/ipc-errors";
 import { useBufferStore } from "@/stores/buffer-store";
 
 /** Whether a drag holds only images; names are hidden until the drop, MIME types are not. */
@@ -20,8 +23,28 @@ function isImageDrag(transfer: DataTransfer) {
   );
 }
 
+/** Copies dropped PDFs into the documents folder and shows the first. */
+async function importDroppedPdfs(paths: string[]) {
+  try {
+    const [first] = await window.lunarscribe.importPdfs(paths);
+
+    if (first) {
+      await useBufferStore.getState().openFile(first);
+    }
+  } catch (error) {
+    toast.add({
+      type: "error",
+      title: "Unable to import PDF",
+      description: withoutIpcPrefix(
+        errorMessage(error, "The PDF could not be copied."),
+      ),
+    });
+  }
+}
+
 /**
- * Opens dropped text files in the markdown editor, whichever editor is shown. Images
+ * Opens dropped text files in the markdown editor, whichever editor is shown. Dropped PDFs
+ * are copied into the documents folder. Images
  * dropped on the markdown editor pass through, so it embeds them at the drop point. Over
  * a drawing (`isDrawing`), only drops holding a text file are taken, so Excalidraw still
  * receives the images and libraries it opens itself.
@@ -63,11 +86,11 @@ export function EditorFileDropZone({
     }
 
     // Chromium hides OS file names until the drop, so a drawing lets drags pass until then.
-    const hasTextFile = Array.from(event.dataTransfer.files).some((file) =>
-      isTextFile(file.name),
+    const hasOpenableFile = Array.from(event.dataTransfer.files).some(
+      (file) => isTextFile(file.name) || isPdfFileName(file.name),
     );
 
-    if (isDrawing && !(event.type === "drop" && hasTextFile)) {
+    if (isDrawing && !(event.type === "drop" && hasOpenableFile)) {
       return false;
     }
 
@@ -110,15 +133,22 @@ export function EditorFileDropZone({
         setIsDragging(false);
 
         const paths: string[] = [];
+        const pdfPaths: string[] = [];
 
         for (const file of event.dataTransfer.files) {
           if (isTextFile(file.name)) {
             paths.push(window.lunarscribe.getPathForFile(file));
+          } else if (isPdfFileName(file.name)) {
+            pdfPaths.push(window.lunarscribe.getPathForFile(file));
           }
         }
 
         if (paths.length) {
           void openExternalFiles(paths);
+        }
+
+        if (pdfPaths.length) {
+          void importDroppedPdfs(pdfPaths);
         }
       }}
     >

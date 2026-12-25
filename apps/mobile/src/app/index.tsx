@@ -1,4 +1,5 @@
 import type { EditorKind } from "@lunarscribe/utils/file-kinds";
+import { isPdfFileName, isViewedFileName } from "@lunarscribe/utils/file-kinds";
 import type { FileSearchMatch } from "@lunarscribe/utils/file-search";
 import { isImageFileName } from "@lunarscribe/utils/images";
 import {
@@ -9,6 +10,7 @@ import {
   isInFolder,
 } from "@lunarscribe/utils/saved-paths";
 import type { SavedTreeNode } from "@lunarscribe/utils/saved-paths";
+import { File } from "expo-file-system";
 import { useRouter } from "expo-router";
 import {
   ListGroup,
@@ -35,7 +37,7 @@ import { PressableButton } from "@/components/pressable-button";
 import { RenameFileDialog } from "@/components/rename-file-dialog";
 import { SyncAlert } from "@/components/sync-alert";
 import { UpdateReadyAlert } from "@/components/update-ready-alert";
-import { searchFiles } from "@/lib/documents-folder";
+import { importPdf, searchFiles } from "@/lib/documents-folder";
 import { rowEntering, rowLayout } from "@/lib/motion";
 import { useActiveBuffer, useBufferStore } from "@/stores/buffer-store";
 import { useSyncStore } from "@/stores/sync-store";
@@ -138,7 +140,13 @@ export default function FilesScreen() {
   }
 
   function openInEditor(name: string) {
-    // Images open in the image viewer; they are never buffers.
+    // PDFs and images open in their viewers; they are never buffers.
+    if (isPdfFileName(name)) {
+      router.push({ pathname: "/pdf", params: { name } });
+
+      return;
+    }
+
     if (isImageFileName(name)) {
       router.push({ pathname: "/image", params: { name } });
 
@@ -159,6 +167,25 @@ export default function FilesScreen() {
     }
 
     router.push("/editor");
+  }
+
+  async function importPickedPdf() {
+    try {
+      const picked = await File.pickFileAsync({
+        mimeTypes: "application/pdf",
+      });
+
+      if (picked.canceled) {
+        return;
+      }
+
+      const name = await importPdf(picked.result);
+
+      refreshFiles();
+      openInEditor(name);
+    } catch (error) {
+      reportFileError("Import PDF", String(error));
+    }
   }
 
   const isSearching = query.trim() !== "";
@@ -203,7 +230,7 @@ export default function FilesScreen() {
         }
         onDelete={() => setDialog({ kind: "delete", name: node.path })}
         onForceSync={
-          isSyncConnected && !isImageFileName(node.path)
+          isSyncConnected && !isViewedFileName(node.path)
             ? () =>
                 forceSyncFile(node.path).catch((error) =>
                   reportFileError(node.path, String(error)),
@@ -211,7 +238,7 @@ export default function FilesScreen() {
             : undefined
         }
         onForcePull={
-          isSyncConnected && !isImageFileName(node.path)
+          isSyncConnected && !isViewedFileName(node.path)
             ? () =>
                 forcePullFile(node.path).catch((error) =>
                   reportFileError(node.path, String(error)),
@@ -233,7 +260,7 @@ export default function FilesScreen() {
               variant="ghost"
               size="sm"
               isIconOnly
-              accessibilityLabel="New note, drawing or folder"
+              accessibilityLabel="New note, drawing, folder or imported PDF"
             >
               <Plus size={20} color={foreground} />
             </PressableButton>
@@ -251,6 +278,9 @@ export default function FilesScreen() {
                 onPress={() => setDialog({ kind: "new-folder", parent: "" })}
               >
                 <Menu.ItemTitle>New folder</Menu.ItemTitle>
+              </Menu.Item>
+              <Menu.Item onPress={() => void importPickedPdf()}>
+                <Menu.ItemTitle>Import PDF</Menu.ItemTitle>
               </Menu.Item>
             </Menu.Content>
           </Menu.Portal>

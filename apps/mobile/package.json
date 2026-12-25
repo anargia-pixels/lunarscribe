@@ -12,6 +12,7 @@
     "publish-update": "bun scripts/publish-update.ts"
   },
   "dependencies": {
+    "@embedpdf/pdfium": "catalog:",
     "@expo-google-fonts/pixelify-sans": "^0.4.2",
     "@expo-google-fonts/poppins": "^0.4.1",
     "@expo-google-fonts/roboto-mono": "^0.4.2",

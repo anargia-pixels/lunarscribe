@@ -6,6 +6,9 @@ const { withUniwindConfig } = require("uniwind/metro");
 // a module wrapper, so release builds crash on startup with "Property 'require' doesn't exist".
 const config = getDefaultConfig(__dirname);
 
+// PDFium's WebAssembly ships as an asset the PDF screen hands to its WebView.
+config.resolver.assetExts = [...config.resolver.assetExts, "wasm"];
+
 // Skip native sources: they hold no JS and slow the watcher without Watchman.
 config.resolver.blockList = [
   ...config.resolver.blockList,

@@ -17,7 +17,7 @@
     "@expo-google-fonts/poppins": "^0.4.1",
     "@expo-google-fonts/roboto-mono": "^0.4.2",
     "@expo/metro-runtime": "~57.0.19",
-    "@gorhom/bottom-sheet": "^5.2.14",
+    "@lodev09/react-native-true-sheet": "^4.2.3",
     "@lunarscribe/utils": "workspace:*",
     "@tanstack/pacer": "catalog:",
     "expo": "~57.0.34",

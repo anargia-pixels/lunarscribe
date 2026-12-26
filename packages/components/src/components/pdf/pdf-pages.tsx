@@ -3,6 +3,7 @@ import {
   MinusSignIcon,
   PaintBoardIcon,
   PlusSignIcon,
+  RotateCcwSquareIcon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -23,7 +24,12 @@ import {
   useState,
 } from "react";
 
-import type { PdfDocument, PdfLinkTarget, PdfRect } from "../../lib/pdf-engine";
+import {
+  type PdfDocument,
+  type PdfLinkTarget,
+  type PdfRect,
+  turnRect,
+} from "../../lib/pdf-engine";
 import type { Outline } from "../editor/plugins/heading-outline-plugin";
 import { PdfBook } from "./pdf-book";
 import { PdfFindBar, usePdfSearch } from "./pdf-find";
@@ -37,6 +43,7 @@ import {
   type PdfPosition,
   type PdfRead,
   type PdfViewHandle,
+  turnDocument,
   ZOOM_STEP,
 } from "./pdf-view";
 
@@ -106,8 +113,12 @@ export function PdfPages({
   const [shown, setShown] = useState({ current: start.page, last: start.page });
   const [activeKey, setActiveKey] = useState<string | null>(null);
 
+  // Quarter turns clockwise the reader gave the pages.
+  const [turns, setTurns] = useState(initialPosition?.turns ?? 0);
+  const turnedDoc = useMemo(() => turnDocument(doc, turns), [doc, turns]);
+
   // Keys are unique across documents, so one PDF's folded entries stay its own.
-  const [headings] = useState(() => {
+  const [entries] = useState(() => {
     openedCount += 1;
 
     return doc.headings.map((heading, index) => ({
@@ -116,6 +127,15 @@ export function PdfPages({
       slug: "",
     }));
   });
+
+  // A spot down an upright page is elsewhere on a turned one, so jumps go to page tops.
+  const headings = useMemo(
+    () =>
+      turns === 0
+        ? entries
+        : entries.map((heading) => ({ ...heading, offset: 0 })),
+    [entries, turns],
+  );
 
   // Saved once the reader rests, and at once when the PDF leaves.
   const saveRef = useRef(onPositionChange);
@@ -142,6 +162,15 @@ export function PdfPages({
     };
   }, [flush]);
 
+  const save = useCallback(
+    (position: PdfPosition) => {
+      positionRef.current = position;
+      clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(flush, SAVE_DELAY_MS);
+    },
+    [flush],
+  );
+
   const onRead = useCallback(
     ({ position, line, current, last }: PdfRead) => {
       const previous = positionRef.current;
@@ -150,9 +179,7 @@ export function PdfPages({
         previous.page !== position.page ||
         previous.fraction !== position.fraction
       ) {
-        positionRef.current = position;
-        clearTimeout(timerRef.current);
-        timerRef.current = setTimeout(flush, SAVE_DELAY_MS);
+        save({ ...position, turns: previous.turns });
       }
 
       setShown((shownBefore) =>
@@ -181,7 +208,7 @@ export function PdfPages({
 
       setActiveKey(pickedRef.current ?? active);
     },
-    [flush, headings],
+    [headings, save],
   );
 
   const followLink = (target: PdfLinkTarget) => {
@@ -189,7 +216,7 @@ export function PdfPages({
       onOpenUrl(target.url);
     } else {
       pickedRef.current = null;
-      viewRef.current?.goTo(target.page, target.offset);
+      viewRef.current?.goTo(target.page, turns === 0 ? target.offset : 0);
     }
   };
 
@@ -218,7 +245,19 @@ export function PdfPages({
     };
   }, []);
 
-  const activeMatch = find.matches[find.index] ?? null;
+  // Matches are found on the upright pages.
+  const matches = useMemo(
+    () =>
+      turns === 0
+        ? find.matches
+        : find.matches.map((match) => ({
+            ...match,
+            rects: match.rects.map((rect) => turnRect(rect, turns)),
+          })),
+    [find.matches, turns],
+  );
+
+  const activeMatch = matches[find.index] ?? null;
 
   const showMatch = useEffectEvent(() => {
     if (activeMatch) {
@@ -281,7 +320,7 @@ export function PdfPages({
   const matchesByPage = useMemo(() => {
     const byPage = new Map<number, PdfRect[][]>();
 
-    for (const match of find.matches) {
+    for (const match of matches) {
       const onPage = byPage.get(match.page);
 
       if (onPage) {
@@ -292,7 +331,7 @@ export function PdfPages({
     }
 
     return byPage;
-  }, [find.matches]);
+  }, [matches]);
 
   const goToHeading = useEffectEvent((key: string) => {
     const heading = headings.find((candidate) => candidate.key === key);
@@ -312,9 +351,17 @@ export function PdfPages({
 
   useEffect(() => () => report(null), []);
 
+  // Counterclockwise, as in Chrome's viewer. Each turn swaps portrait and landscape.
+  const rotate = () => {
+    const next = (turns + 3) % 4;
+
+    save({ ...positionRef.current, turns: next });
+    setTurns(next);
+  };
+
   const viewProps = {
     ref: viewRef,
-    doc,
+    doc: turnedDoc,
     name,
     pageColor,
     initialPosition: start,
@@ -372,6 +419,15 @@ export function PdfPages({
           onClick={() => viewRef.current?.zoomTo(zoom * ZOOM_STEP)}
         >
           <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Rotate pages"
+          title="Rotate pages"
+          onClick={rotate}
+        >
+          <HugeiconsIcon icon={RotateCcwSquareIcon} strokeWidth={2} />
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger

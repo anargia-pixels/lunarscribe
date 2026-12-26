@@ -315,7 +315,7 @@ export function PdfScroll({
 
               return (
                 <PdfPage
-                  key={index}
+                  key={`${index}:${size.rotation}`}
                   doc={doc}
                   index={index}
                   size={size}

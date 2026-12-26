@@ -118,7 +118,14 @@ export function PdfBook({
       spreads.findIndex((spread) => spread.includes(page)),
     );
 
-  const [index, setIndex] = useState(() => spreadOf(initialPosition.page));
+  const [index, setIndex] = useState(() => {
+    const { page, fraction } = initialPosition;
+    // A scroll resting in the gap above a page reads as the very end of the one before.
+    const isPast = fraction > 0.99 && page < doc.pages.length - 1;
+
+    return spreadOf(isPast ? page + 1 : page);
+  });
+
   // Kept beside the state, as turns can follow before the next render.
   const indexRef = useRef(index);
   const [isTurning, setTurning] = useState(false);
@@ -710,7 +717,7 @@ export function PdfBook({
               return (
                 size && (
                   <PdfPage
-                    key={page}
+                    key={`${page}:${size.rotation}`}
                     doc={doc}
                     index={page}
                     size={size}

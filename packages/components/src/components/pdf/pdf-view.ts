@@ -1,6 +1,12 @@
 import { type Ref, type RefObject, useEffect, useEffectEvent } from "react";
 
-import type { PdfDocument, PdfLinkTarget, PdfRect } from "../../lib/pdf-engine";
+import {
+  type PdfDocument,
+  type PdfLinkTarget,
+  type PdfRect,
+  turnRect,
+  turnSize,
+} from "../../lib/pdf-engine";
 import type { PdfMatch } from "./pdf-find";
 
 /** How pages are laid out: one scroll, or a book showing one page or two. */
@@ -26,8 +32,36 @@ export const PAGE_COLORS = {
 
 export type PdfPageColor = keyof typeof PAGE_COLORS;
 
-/** A spot in the document that survives a new scale: `fraction` down `page`. */
-export type PdfPosition = { page: number; fraction: number };
+/**
+ * A spot in the document that survives a new scale: `fraction` down `page`. `turns` are
+ * the quarter turns clockwise the reader gave the pages.
+ */
+export type PdfPosition = { page: number; fraction: number; turns?: number };
+
+/** The document with every page turned `turns` quarter turns clockwise. */
+export function turnDocument(doc: PdfDocument, turns: number): PdfDocument {
+  if (turns === 0) {
+    return doc;
+  }
+
+  return {
+    ...doc,
+    pages: doc.pages.map((page) => turnSize(page, turns)),
+    render: (page, scale) => doc.render(page, scale, turns),
+    content: async (page) => {
+      const { runs, links } = await doc.content(page);
+
+      // The text layer turns with the page's rotation, so only links move here.
+      return {
+        runs,
+        links: links.map((link) => ({
+          ...link,
+          rect: turnRect(link.rect, turns),
+        })),
+      };
+    },
+  };
+}
 
 /** What a view reports as the reader moves. */
 export type PdfRead = {

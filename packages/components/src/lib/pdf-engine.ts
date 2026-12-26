@@ -36,11 +36,57 @@ export type PdfBitmap = {
   pixels: Uint8ClampedArray<ArrayBuffer>;
 };
 
+/** A box as it lies once its page turns `turns` quarter turns clockwise. */
+export function turnRect(rect: PdfRect, turns: number): PdfRect {
+  if (turns === 1) {
+    return {
+      x: 1 - rect.y - rect.height,
+      y: rect.x,
+      width: rect.height,
+      height: rect.width,
+    };
+  }
+
+  if (turns === 2) {
+    return {
+      ...rect,
+      x: 1 - rect.x - rect.width,
+      y: 1 - rect.y - rect.height,
+    };
+  }
+
+  if (turns === 3) {
+    return {
+      x: rect.y,
+      y: 1 - rect.x - rect.width,
+      width: rect.height,
+      height: rect.width,
+    };
+  }
+
+  return rect;
+}
+
+/** A page's size once it turns `turns` quarter turns clockwise. */
+export function turnSize(
+  { width, height, rotation }: PdfPageSize,
+  turns: number,
+): PdfPageSize {
+  const isSideways = turns % 2 === 1;
+
+  return {
+    width: isSideways ? height : width,
+    height: isSideways ? width : height,
+    rotation: (rotation + turns) % 4,
+  };
+}
+
 /** An open PDF. `close` frees it; no call resolves after that. */
 export type PdfDocument = {
   pages: PdfPageSize[];
   headings: PdfHeading[];
-  render: (page: number, scale: number) => Promise<PdfBitmap>;
+  /** `turns` are quarter turns clockwise, added to the page's own rotation. */
+  render: (page: number, scale: number, turns?: number) => Promise<PdfBitmap>;
   content: (page: number) => Promise<PdfPageContent>;
   /** The matches on one page, each as the boxes it covers on the rotated page. */
   search: (
@@ -268,6 +314,7 @@ function renderPage(
   index: number,
   { width, height }: PdfPageSize,
   scale: number,
+  turns: number,
 ): PdfBitmap {
   const fitted = Math.min(scale, Math.sqrt(MAX_PIXELS / (width * height)));
   const columns = Math.max(1, Math.round(width * fitted));
@@ -293,7 +340,7 @@ function renderPage(
       0,
       columns,
       rows,
-      0,
+      turns,
       RENDER_ANNOTATIONS | RENDER_RGBA,
     );
 
@@ -374,35 +421,7 @@ function pageGeometry(
     height: Math.abs(boxTop - boxBottom) / height,
   });
 
-  const shown = (rect: PdfRect): PdfRect => {
-    if (rotation === 1) {
-      return {
-        x: 1 - rect.y - rect.height,
-        y: rect.x,
-        width: rect.height,
-        height: rect.width,
-      };
-    }
-
-    if (rotation === 2) {
-      return {
-        ...rect,
-        x: 1 - rect.x - rect.width,
-        y: 1 - rect.y - rect.height,
-      };
-    }
-
-    if (rotation === 3) {
-      return {
-        x: rect.y,
-        y: 1 - rect.x - rect.width,
-        width: rect.height,
-        height: rect.width,
-      };
-    }
-
-    return rect;
-  };
+  const shown = (rect: PdfRect) => turnRect(rect, rotation);
 
   return { flat, shown };
 }
@@ -737,8 +756,8 @@ function openDocument(
   return {
     pages,
     headings: readHeadings(lib, doc, pages),
-    render: async (index, scale) =>
-      renderPage(lib, doc, index, sizeOf(index), scale),
+    render: async (index, scale, turns = 0) =>
+      renderPage(lib, doc, index, turnSize(sizeOf(index), turns), scale, turns),
     content: async (index) => {
       const size = sizeOf(index);
 

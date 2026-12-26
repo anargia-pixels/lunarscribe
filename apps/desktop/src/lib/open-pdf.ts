@@ -11,7 +11,7 @@ import {
 
 /** A call on the open document. */
 export type PdfQuestion =
-  | { type: "render"; page: number; scale: number }
+  | { type: "render"; page: number; scale: number; turns?: number }
   | { type: "content"; page: number }
   | {
       type: "search";
@@ -87,8 +87,8 @@ export function openPdf(
     ): PdfDocument => ({
       pages,
       headings,
-      render: async (page, scale) => {
-        const answer = await ask({ type: "render", page, scale });
+      render: async (page, scale, turns) => {
+        const answer = await ask({ type: "render", page, scale, turns });
 
         if (answer.type !== "rendered") {
           throw new Error("The PDF renderer answered out of turn.");

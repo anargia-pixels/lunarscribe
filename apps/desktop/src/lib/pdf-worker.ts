@@ -34,7 +34,7 @@ async function answer(request: PdfRequest) {
   const { id, page } = request;
 
   if (request.type === "render") {
-    const bitmap = await doc.render(page, request.scale);
+    const bitmap = await doc.render(page, request.scale, request.turns);
 
     // Transferred, so the pixels are moved rather than copied.
     post({ type: "rendered", id, bitmap }, [bitmap.pixels.buffer]);

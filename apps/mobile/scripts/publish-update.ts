@@ -454,18 +454,33 @@ async function setPaused(runtime: string | undefined, paused: boolean) {
   console.log(`${paused ? "Paused" : "Resumed"} runtime ${runtime}.`);
 }
 
+/** Print the release tag of an existing APK with `runtime`, or nothing if none is registered. */
+async function printApkTag(runtime: string | undefined) {
+  if (!runtime) {
+    throw new Error("Pass the runtime to look up.");
+  }
+
+  const record = await readRecord(runtime);
+
+  if (record?.apkTag) {
+    console.log(record.apkTag);
+  }
+}
+
 const [command, runtime] = Bun.argv.slice(2);
 
 if (command === "register") {
   await register(runtime);
 } else if (command === "runtime") {
   console.log(await resolveRuntime());
+} else if (command === "apk-tag") {
+  await printApkTag(runtime);
 } else if (command === "publish") {
   await publish();
 } else if (command === "pause" || command === "resume") {
   await setPaused(runtime, command === "pause");
 } else {
   throw new Error(
-    "Usage: bun scripts/publish-update.ts runtime | register <runtime> | publish | pause <runtime> | resume <runtime>",
+    "Usage: bun scripts/publish-update.ts runtime | apk-tag <runtime> | register <runtime> | publish | pause <runtime> | resume <runtime>",
   );
 }

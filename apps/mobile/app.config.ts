@@ -15,7 +15,8 @@ const GRADLE_BUILD_PROPERTIES = [
     value: "-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8",
   },
   { key: "org.gradle.caching", value: "true" },
-  { key: "org.gradle.workers.max", value: "2" },
+  { key: "org.gradle.configuration-cache", value: "true" },
+  { key: "org.gradle.workers.max", value: "4" },
   // Default to the shipping ABI so bare Gradle release builds do not compile all 4 ABIs.
   // `expo run:android` and `-PreactNativeArchitectures=...` still override this.
   { key: "reactNativeArchitectures", value: "arm64-v8a" },
@@ -26,26 +27,49 @@ const LINT_BLOCK = `    lint {
         abortOnError false
     }`;
 
-// Cap Ninja's C++ parallelism per subproject so concurrent CMake builds (Reanimated,
-// Worklets, Screens, App) do not spawn 10-20 clang++ processes and exhaust RAM.
+// Tune CMake release builds across every native subproject:
+// - Cap Ninja compile/link jobs so parallel CMake tasks use available cores without
+//   running multiple memory-heavy lld links at once.
+// - Drop DWARF debug info (-g0) in RelWithDebInfo; stripReleaseDebugSymbols discards it
+//   anyway, and omitting it cuts compile time, link time, disk I/O, and RAM.
+// - Disable Clang PCH timestamps so ccache can reuse PCH-dependent objects across builds.
+// - Attach a shared precompiled header to :app and its autolinked codegen targets.
 const CMAKE_POOL_BLOCK = `
 subprojects { sub ->
   ["com.android.application", "com.android.library"].each { pluginId ->
     sub.plugins.withId(pluginId) {
-      sub.android.defaultConfig.externalNativeBuild.cmake.arguments(
-        "-DCMAKE_JOB_POOLS=compile=2;link=1",
+      def cmakeArgs = [
+        "-DCMAKE_JOB_POOLS=compile=4;link=1",
         "-DCMAKE_JOB_POOL_COMPILE=compile",
-        "-DCMAKE_JOB_POOL_LINK=link"
-      )
+        "-DCMAKE_JOB_POOL_LINK=link",
+        "-DCMAKE_C_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG -g0",
+        "-DCMAKE_CXX_FLAGS_RELWITHDEBINFO=-O2 -DNDEBUG -g0 -Xclang -fno-pch-timestamp",
+      ]
+      if (sub.name == "app") {
+        cmakeArgs.add("-DCMAKE_PROJECT_appmodules_INCLUDE=\${rootProject.projectDir}/../android-codegen-pch.cmake")
+      }
+      sub.android.defaultConfig.externalNativeBuild.cmake.arguments(*cmakeArgs)
     }
   }
 }
 `;
 
 /**
- * Sets Gradle build cache, memory, worker caps, default ABI, CMake job pools, and
- * skips release lint across third-party subprojects on every `expo prebuild` without
- * changing the app's native runtime code or fingerprint.
+ * Replaces eager `[...].execute(null, rootDir).text.trim()` calls in the generated
+ * `app/build.gradle` with Gradle `providers.exec` so Gradle's configuration cache works.
+ */
+function rewriteExecForConfigurationCache(contents: string) {
+  return contents.replaceAll(
+    /\[([^\n]+)\]\.execute\(null,\s*rootDir\)\.text\.trim\(\)/gu,
+    "providers.exec { workingDir(rootDir); commandLine($1) }.standardOutput.asText.get().trim()",
+  );
+}
+
+/**
+ * Sets Gradle build cache, memory, worker caps, default ABI, CMake optimizations,
+ * Hermes flags, configuration-cache-safe exec providers, and skips release lint across
+ * third-party subprojects on every `expo prebuild` without changing the app's native
+ * runtime code or fingerprint.
  */
 function withAndroidBuildPerformance(expoConfig: ExpoConfig): ExpoConfig {
   const withProps = withGradleProperties(expoConfig, (modConfig) => {
@@ -65,14 +89,24 @@ function withAndroidBuildPerformance(expoConfig: ExpoConfig): ExpoConfig {
   });
 
   const withAppGradle = withAppBuildGradle(withProps, (modConfig) => {
-    if (
-      modConfig.modResults.language === "groovy" &&
-      !modConfig.modResults.contents.includes("checkReleaseBuilds false")
-    ) {
-      modConfig.modResults.contents = modConfig.modResults.contents.replace(
-        /\n(\s*androidResources\s*\{)/u,
-        `\n${LINT_BLOCK}\n$1`,
+    if (modConfig.modResults.language === "groovy") {
+      modConfig.modResults.contents = rewriteExecForConfigurationCache(
+        modConfig.modResults.contents,
       );
+
+      if (!/^\s*hermesFlags\s*=/mu.test(modConfig.modResults.contents)) {
+        modConfig.modResults.contents = modConfig.modResults.contents.replace(
+          /(\n\s*bundleCommand\s*=\s*"export:embed")/u,
+          '$1\n    hermesFlags = ["-O", "-g0"]',
+        );
+      }
+
+      if (!modConfig.modResults.contents.includes("checkReleaseBuilds false")) {
+        modConfig.modResults.contents = modConfig.modResults.contents.replace(
+          /\n(\s*androidResources\s*\{)/u,
+          `\n${LINT_BLOCK}\n$1`,
+        );
+      }
     }
 
     return modConfig;

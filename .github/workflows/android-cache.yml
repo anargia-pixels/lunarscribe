@@ -1,0 +1,142 @@
+# Warms the Android native APK shell, Gradle, ccache, and Metro caches on the default
+# branch (`main`). GitHub Actions scopes caches by ref, so caches saved during a tag
+# release are invisible to subsequent tags; only caches saved on `main` are shared across
+# all future `+mobile` and `+mobile-ota` releases.
+name: Android Native Cache
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/package.json"
+      - "apps/mobile/app.config.ts"
+      - "apps/mobile/fingerprint.config.js"
+      - "apps/mobile/assets/**"
+      - "apps/mobile/certs/**"
+      - "apps/mobile/android-codegen-pch.cmake"
+      - ".github/scripts/android-shell-key.sh"
+      - ".github/workflows/android-cache.yml"
+      - ".github/workflows/release.yml"
+      - "bun.lock"
+  workflow_dispatch:
+
+concurrency:
+  group: android-native-cache
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+      - run: bun install --frozen-lockfile
+      - name: Resolve the runtime
+        working-directory: apps/mobile
+        run: |
+          runtime=$(bun run publish-update runtime)
+          echo "RUNTIME=$runtime" >> "$GITHUB_ENV"
+      - name: Name the native APK shell
+        run:
+          echo "SHELL_KEY=$(.github/scripts/android-shell-key.sh "$RUNTIME")" >>
+          "$GITHUB_ENV"
+      # Exit immediately when this shell is already cached on main (for example,
+      # after a web/desktop lockfile change or a version bump in app.config.ts).
+      - name: Check native APK shell cache
+        id: shell-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: /var/tmp/android-native-shell
+          key: android-native-shell-arm64-${{ env.SHELL_KEY }}
+          lookup-only: true
+      - uses: actions/setup-java@v4
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+      - name: Install ccache
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+        run:
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          ccache
+      - uses: actions/cache@v4
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/ccache
+          key: ccache-android-arm64-${{ env.RUNTIME }}
+          restore-keys: ccache-android-arm64-
+      - uses: actions/cache@v4
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+        with:
+          path: /tmp/metro-cache
+          key:
+            metro-${{ runner.os }}-${{ hashFiles('bun.lock',
+            'apps/mobile/babel.config.js', 'apps/mobile/metro.config.js',
+            'apps/mobile/postcss.config.mjs', 'apps/mobile/esbuild-minifier.js',
+            'apps/mobile/icon-imports-babel-plugin.js',
+            'apps/mobile/excalidraw-assets-babel-plugin.js',
+            'apps/mobile/inline-fonts-postcss-plugin.js') }}
+          restore-keys: metro-${{ runner.os }}-
+      - run: bunx expo prebuild --platform android --no-install
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+      - name: Build native APK shell
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+        working-directory: apps/mobile/android
+        env:
+          NODE_ENV: production
+          EXPO_UPDATES_FINGERPRINT_OVERRIDE: ${{ env.RUNTIME }}
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
+        run: >
+          ./gradlew :app:assembleRelease -x lintVitalRelease
+          -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g
+          -Dfile.encoding=UTF-8" -PreactNativeArchitectures=arm64-v8a
+          -Pandroid.enableMinifyInReleaseBuilds=true
+          -Pandroid.enableShrinkResourcesInReleaseBuilds=true
+          -Pexpo.useLegacyPackaging=true
+      - name: Show ccache stats
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+        run: ccache -s
+      - name: Check the runtime after the build
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+        run: test "$(bun run publish-update runtime)" = "$RUNTIME"
+      # A shell is shared only if the shortcut can rebuild it.
+      - name: Check that the shortcut rebuilds this APK
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+        run:
+          bun run repack-apk
+          android/app/build/outputs/apk/release/app-release.apk
+          /var/tmp/check.apk "$(jq -r .version package.json)" "$RUNTIME"
+          --expect-same
+      - name: Stage native APK shell
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /var/tmp/android-native-shell
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk \
+            /var/tmp/android-native-shell/base.apk
+      - name: Save native APK shell cache
+        if: steps.shell-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /var/tmp/android-native-shell
+          key: android-native-shell-arm64-${{ env.SHELL_KEY }}

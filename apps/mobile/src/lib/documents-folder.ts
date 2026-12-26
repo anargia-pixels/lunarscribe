@@ -201,33 +201,54 @@ export function readPdfChunk(name: string, offset: number, length: number) {
 }
 
 /**
- * Copies a picked PDF into the top folder, never over another file, and returns its name.
- * A PDF already saved under that name is reused, so opening it again adds no copy.
+ * Copies `from` over `to`. The native copy streams the file, so a large one never has to
+ * fit in memory. It fails for some `content:` sources, which are read and written instead.
  */
-export function importPdf(picked: File) {
+async function copyContents(from: File, to: File) {
+  try {
+    await from.copy(to, { overwrite: true });
+  } catch (error) {
+    console.warn("Unable to copy the picked file, reading it instead.", error);
+    to.write(await from.bytes());
+  }
+}
+
+/**
+ * Copies a PDF into the top folder as `fileName`, never over another file, and returns its
+ * name. A PDF already saved under that name is reused, so opening it again adds no copy.
+ */
+export function importPdf(source: File, fileName: string) {
   return queueFileOperation(FOLDER_KEY, async () => {
     ensureFolder();
 
-    const title = picked.name.replace(/\.pdf$/iu, "");
+    const title = fileName.replace(/\.pdf$/iu, "");
 
     const stem = toFileStem(title).replace(/^\.+/u, "") || "document";
-    // Read and written, since a picked `content:` URI cannot always be copied.
-    const bytes = await picked.bytes();
-    const saved = fileOf(`${stem}.pdf`);
+    // Hidden, so a copy that is not finished is never listed.
+    const copy = new File(folder, ".import.pdf");
 
-    if (saved.exists && saved.size === bytes.length) {
-      const savedBytes = await saved.bytes();
+    try {
+      await copyContents(source, copy);
 
-      if (savedBytes.every((byte, index) => byte === bytes[index])) {
+      const saved = fileOf(`${stem}.pdf`);
+
+      if (saved.exists && saved.size === copy.size && saved.md5 === copy.md5) {
         return `${stem}.pdf`;
       }
+
+      const name = availableName("", stem, ".pdf", null);
+
+      await copy.move(fileOf(name));
+
+      return name;
+    } finally {
+      // `move` points `copy` at the new file, so only a leftover is removed.
+      const leftover = new File(folder, ".import.pdf");
+
+      if (leftover.exists) {
+        leftover.delete();
+      }
     }
-
-    const name = availableName("", stem, ".pdf", null);
-
-    fileOf(name).write(bytes);
-
-    return name;
   });
 }
 

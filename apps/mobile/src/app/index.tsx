@@ -10,6 +10,7 @@ import {
   isInFolder,
 } from "@lunarscribe/utils/saved-paths";
 import type { SavedTreeNode } from "@lunarscribe/utils/saved-paths";
+import { getDocumentAsync } from "expo-document-picker";
 import { File } from "expo-file-system";
 import { useRouter } from "expo-router";
 import {
@@ -171,15 +172,19 @@ export default function FilesScreen() {
 
   async function importPickedPdf() {
     try {
-      const picked = await File.pickFileAsync({
-        mimeTypes: "application/pdf",
-      });
+      // Unlike `File.pickFileAsync`, this gives the file's real name.
+      const picked = await getDocumentAsync({ type: "application/pdf" });
+      const asset = picked.assets?.[0];
 
-      if (picked.canceled) {
+      if (!asset) {
         return;
       }
 
-      const name = await importPdf(picked.result);
+      // The picker's own copy, which is removed once the PDF is saved.
+      const copy = new File(asset.uri);
+      const name = await importPdf(copy, asset.name);
+
+      copy.delete();
 
       refreshFiles();
       openInEditor(name);

@@ -17,7 +17,13 @@ export default function OpenPdfScreen() {
   useEffect(() => {
     const open = async () => {
       try {
-        const name = await importPdf(new File(uri));
+        const file = new File(uri);
+
+        // Some apps address a file by an ID, such as `msf:39`, rather than by its name.
+        const fileName = /\.pdf$/iu.test(file.name)
+          ? file.name
+          : "document.pdf";
+        const name = await importPdf(file, fileName);
 
         useBufferStore.getState().refreshFiles();
         // The files screen stays underneath, so Back leads to it.

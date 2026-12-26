@@ -28,6 +28,9 @@ const readyWindows = new Set<number>();
 
 const openedPaths = new Set<string>();
 
+// Apart from `openedPaths`, so an opened PDF can be read and renamed but never written over.
+const openedPdfPaths = new Set<string>();
+
 const queueFileWrite = createOperationQueue();
 
 const UNSUPPORTED_LINK_CODES = [
@@ -60,9 +63,12 @@ async function openPdfFile(path: string): Promise<ExternalFile> {
     throw new Error("The PDF path must be a file.");
   }
 
-  openedPaths.add(canonicalPath);
+  // A link to a file without `.pdf` in its name keeps the link's path, so it shows as a PDF.
+  const shownPath = isPdfFileName(canonicalPath) ? canonicalPath : path;
 
-  return { path: canonicalPath, sourcePath: path, name: basename(path) };
+  openedPdfPaths.add(shownPath);
+
+  return { path: shownPath, sourcePath: path, name: basename(path) };
 }
 
 /** Reads an opened PDF, unless it still has the modification time `knownModifiedAt`. */
@@ -70,11 +76,23 @@ async function readPdfFile(
   path: string,
   knownModifiedAt: number | null,
 ): Promise<PdfFile> {
-  if (!openedPaths.has(path) || !isPdfFileName(path)) {
+  if (!openedPdfPaths.has(path)) {
     throw new Error("Open the PDF before reading it.");
   }
 
-  const { mtimeMs } = await stat(path);
+  const info = await stat(path).catch((cause: NodeJS.ErrnoException) => {
+    if (cause.code === "ENOENT") {
+      return null;
+    }
+
+    throw cause;
+  });
+
+  if (!info) {
+    return { status: "missing" };
+  }
+
+  const { mtimeMs } = info;
 
   return mtimeMs === knownModifiedAt
     ? { status: "unchanged" }
@@ -171,8 +189,10 @@ async function renameTextFile(
   sourcePath: string,
   title: string,
 ): Promise<ExternalFile> {
+  const allowed = openedPdfPaths.has(path) ? openedPdfPaths : openedPaths;
+
   if (
-    !openedPaths.has(path) ||
+    !allowed.has(path) ||
     !isAbsolute(sourcePath) ||
     !isOpenable(sourcePath)
   ) {
@@ -212,8 +232,8 @@ async function renameTextFile(
       throw error;
     }
 
-    openedPaths.delete(path);
-    openedPaths.add(renamedPath);
+    allowed.delete(path);
+    allowed.add(renamedPath);
 
     return { path: renamedPath, sourcePath: renamedSourcePath, name };
   });

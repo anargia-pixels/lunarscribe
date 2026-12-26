@@ -1,6 +1,10 @@
 import type { FileLink } from "@lunarscribe/components/editor/markdown-editor";
 import { toast } from "@lunarscribe/components/ui/toast";
-import { getFileExtension, isTextFile } from "@lunarscribe/utils/file-kinds";
+import {
+  getFileExtension,
+  isTextFile,
+  isPdfFileName,
+} from "@lunarscribe/utils/file-kinds";
 import { resolveRelativeImagePath } from "@lunarscribe/utils/images";
 import { folderOf } from "@lunarscribe/utils/saved-paths";
 
@@ -56,7 +60,8 @@ function isWebAddress(path: string) {
 
   return (
     /^[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}$/iu.test(host) &&
-    getFileExtension(host) === null
+    getFileExtension(host) === null &&
+    !isPdfFileName(host)
   );
 }
 
@@ -97,7 +102,9 @@ function resolveExternalPath(externalPath: string, path: string) {
 
   const resolved = `/${parts.filter(Boolean).join("/")}`;
 
-  return getFileExtension(resolved) === null ? `${resolved}.md` : resolved;
+  return getFileExtension(resolved) === null && !isPdfFileName(resolved)
+    ? `${resolved}.md`
+    : resolved;
 }
 
 /** Reports a link that names no file. */
@@ -137,14 +144,14 @@ export async function openFileLink(
       return true;
     }
 
-    if (!isTextFile(linked)) {
+    if (!isTextFile(linked) && !isPdfFileName(linked)) {
       showNotFound(path);
 
       return false;
     }
 
     pending =
-      section === null
+      section === null || isPdfFileName(linked)
         ? null
         : { fileName: null, externalPath: linked, section };
     await openExternalFiles([linked]);

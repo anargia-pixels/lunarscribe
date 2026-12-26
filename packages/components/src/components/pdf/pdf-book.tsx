@@ -42,7 +42,7 @@ const COMMIT_SHARE = 0.25;
 const FLICK_PX_PER_MS = 0.4;
 
 /** Time between pages turned by the wheel, so one swipe of a trackpad turns one. */
-const WHEEL_PAUSE_MS = 500;
+const WHEEL_PAUSE_MS = 200;
 
 /** Pixel density of the curl, lower than the pages' so every frame stays quick. */
 const MAX_CURL_RATIO = 2;
@@ -589,12 +589,15 @@ export function PdfBook({
         ? event.deltaX
         : event.deltaY;
 
-    if (
-      Math.abs(delta) > 4 &&
-      event.timeStamp - wheeledAtRef.current > WHEEL_PAUSE_MS
-    ) {
+    // Counted from the last event, so a trackpad's momentum turns one page only.
+    const isNewSwipe = event.timeStamp - wheeledAtRef.current > WHEEL_PAUSE_MS;
+
+    if (Math.abs(delta) > 4) {
       wheeledAtRef.current = event.timeStamp;
-      turnPage(delta > 0 ? 1 : -1);
+
+      if (isNewSwipe) {
+        turnPage(delta > 0 ? 1 : -1);
+      }
     }
   });
 

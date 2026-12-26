@@ -230,10 +230,23 @@ export function importPdf(source: File, fileName: string) {
     try {
       await copyContents(source, copy);
 
-      const saved = fileOf(`${stem}.pdf`);
+      // Also the numbered names, as another PDF may already hold `<stem>.pdf`.
+      const saved = folder.list().find((entry) => {
+        const isSameStem =
+          entry.name === `${stem}.pdf` ||
+          (entry.name.startsWith(`${stem}_`) &&
+            /^\d+\.pdf$/u.test(entry.name.slice(stem.length + 1)));
 
-      if (saved.exists && saved.size === copy.size && saved.md5 === copy.md5) {
-        return `${stem}.pdf`;
+        return (
+          isSameStem &&
+          entry instanceof File &&
+          entry.size === copy.size &&
+          entry.md5 === copy.md5
+        );
+      });
+
+      if (saved) {
+        return saved.name;
       }
 
       const name = availableName("", stem, ".pdf", null);

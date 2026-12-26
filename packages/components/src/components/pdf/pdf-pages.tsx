@@ -269,7 +269,10 @@ export function PdfPages({
     }
   });
 
-  useEffect(() => showMatch(), [activeMatch, find.steps]);
+  // The match as found: a turned copy is new on every search result, and would jump back.
+  const foundMatch = find.matches[find.index];
+
+  useEffect(() => showMatch(), [foundMatch, find.steps]);
 
   const openFind = () => {
     const selection = window.getSelection();

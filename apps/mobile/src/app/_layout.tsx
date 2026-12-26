@@ -1,12 +1,10 @@
 import "@/global.css";
-import { PixelifySans_400Regular } from "@expo-google-fonts/pixelify-sans";
-import {
-  Poppins_400Regular,
-  Poppins_500Medium,
-  Poppins_600SemiBold,
-  Poppins_700Bold,
-} from "@expo-google-fonts/poppins";
-import { RobotoMono_400Regular } from "@expo-google-fonts/roboto-mono";
+import { PixelifySans_400Regular } from "@expo-google-fonts/pixelify-sans/400Regular";
+import { Poppins_400Regular } from "@expo-google-fonts/poppins/400Regular";
+import { Poppins_500Medium } from "@expo-google-fonts/poppins/500Medium";
+import { Poppins_600SemiBold } from "@expo-google-fonts/poppins/600SemiBold";
+import { Poppins_700Bold } from "@expo-google-fonts/poppins/700Bold";
+import { RobotoMono_400Regular } from "@expo-google-fonts/roboto-mono/400Regular";
 import { useFonts } from "expo-font";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { setStatusBarStyle } from "expo-status-bar";

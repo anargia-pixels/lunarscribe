@@ -13,6 +13,8 @@ on:
       - "apps/mobile/fingerprint.config.js"
       - "apps/mobile/assets/**"
       - "apps/mobile/certs/**"
+      - "apps/mobile/src/lib/sync/public-creds.json"
+      - "packages/infra/names.json"
       - "apps/mobile/android-codegen-pch.cmake"
       - ".github/scripts/android-shell-key.sh"
       - ".github/workflows/android-cache.yml"
@@ -48,9 +50,9 @@ jobs:
           runtime=$(bun run publish-update runtime)
           echo "RUNTIME=$runtime" >> "$GITHUB_ENV"
       - name: Name the native APK shell
-        run:
-          echo "SHELL_KEY=$(.github/scripts/android-shell-key.sh "$RUNTIME")" >>
-          "$GITHUB_ENV"
+        run: |
+          key=$(.github/scripts/android-shell-key.sh "$RUNTIME")
+          echo "SHELL_KEY=$key" >> "$GITHUB_ENV"
       # Exit immediately when this shell is already cached on main (for example,
       # after a web/desktop lockfile change or a version bump in app.config.ts).
       - name: Check native APK shell cache

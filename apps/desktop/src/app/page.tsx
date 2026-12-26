@@ -16,12 +16,16 @@ import {
 import { Button } from "@lunarscribe/components/ui/button";
 import { SidebarTrigger } from "@lunarscribe/components/ui/sidebar";
 import { TooltipProvider } from "@lunarscribe/components/ui/tooltip";
-import { BUFFER_EXTENSIONS } from "@lunarscribe/utils/file-kinds";
+import {
+  BUFFER_EXTENSIONS,
+  isPdfFileName,
+} from "@lunarscribe/utils/file-kinds";
 import { useAppHotkeys } from "@tanstack/react-hotkeys";
 import { useEffect, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { EditorFileDropZone } from "@/components/editor-file-drop-zone";
+import { SavedPdfViewer } from "@/components/saved-pdf-viewer";
 import {
   useEditorImages,
   useSavedImageSource,
@@ -129,7 +133,9 @@ export default function Page() {
 
   const isSyncing = useSyncStore((state) => state.isBusy);
 
-  const viewedImage = useBufferStore((state) => state.viewedImage);
+  const viewedFile = useBufferStore((state) => state.viewedFile);
+  const viewedPdf = viewedFile && isPdfFileName(viewedFile) ? viewedFile : null;
+  const viewedImage = viewedPdf ? null : viewedFile;
   const viewedImageSource = useSavedImageSource(viewedImage);
 
   const images = useEditorImages(
@@ -169,9 +175,15 @@ export default function Page() {
   const fileName =
     buffer.fileName ?? `${buffer.title}${BUFFER_EXTENSIONS[buffer.kind]}`;
 
+  // The outline follows a markdown buffer's headings or a PDF's table of contents.
+  const hasOutline =
+    viewedPdf !== null || (viewedFile === null && buffer.kind === "markdown");
+
   const filePath =
-    viewedImage !== null
-      ? `lunarscribe / ${viewedImage}`
+    viewedFile !== null
+      ? viewedFile.startsWith("/")
+        ? viewedFile
+        : `lunarscribe / ${viewedFile}`
       : (buffer.externalPath ?? `lunarscribe / ${fileName}`);
 
   // Editors read the content once on mount; the key remounts them for a new one.
@@ -207,12 +219,12 @@ export default function Page() {
             </Button>
           </Hint>
           <output className="text-muted-foreground ml-1 shrink-0">
-            {viewedImage === null && buffer.fileName && !buffer.externalPath
+            {viewedFile === null && buffer.fileName && !buffer.externalPath
               ? syncMessage(isSyncing, hasSyncedSuccessfully)
               : null}
           </output>
           {/* Pinned to the window, so it stays put as the outline opens and closes. */}
-          {viewedImage === null && buffer.kind === "markdown" && (
+          {hasOutline && (
             <Hint
               label="Toggle outline"
               side="bottom"
@@ -241,7 +253,15 @@ export default function Page() {
           </AlertDescription>
         </Alert>
       )}
-      {viewedImage !== null ? (
+      {viewedPdf !== null ? (
+        <EditorFileDropZone>
+          <SavedPdfViewer
+            key={viewedPdf}
+            name={viewedPdf}
+            onOutlineChange={setOutline}
+          />
+        </EditorFileDropZone>
+      ) : viewedImage !== null ? (
         <ImageViewer name={viewedImage} source={viewedImageSource} />
       ) : buffer.kind === "drawing" ? (
         <EditorFileDropZone isDrawing>

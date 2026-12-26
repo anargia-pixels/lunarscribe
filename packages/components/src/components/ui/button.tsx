@@ -17,6 +17,8 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:text-background dark:bg-destructive dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
+        // A clear area over content that is already drawn, such as a link on a PDF page.
+        hotspot: "hover:bg-primary/15 rounded-sm",
         // Ghost without its own hover fill, for groups that share a FluidHighlight.
         fluid: "hover:text-foreground aria-expanded:text-foreground relative",
       },
@@ -32,6 +34,8 @@ const buttonVariants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
+        // Sized by its placement, with no room of its own.
+        fill: "p-0",
       },
     },
     defaultVariants: {

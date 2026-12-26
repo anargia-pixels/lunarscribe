@@ -7,7 +7,7 @@ import type {
 } from "@lunarscribe/utils/sync/types";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 
-import type { LunarscribeApi } from "../lib/bridge";
+import type { LunarscribeApi, PdfFile } from "../lib/bridge";
 import type {
   ExternalFile,
   OpenedExternalFile,
@@ -67,6 +67,10 @@ const api: LunarscribeApi = {
     ipcRenderer.invoke("images:resolve", note, target),
   saveImages: (note: ImageNote, uploads: ImageUpload[]): Promise<string[]> =>
     ipcRenderer.invoke("images:save", note, uploads),
+  readPdf: (name: string, knownModifiedAt: number | null): Promise<PdfFile> =>
+    ipcRenderer.invoke("pdf:read", name, knownModifiedAt),
+  importPdfs: (paths: string[]): Promise<string[]> =>
+    ipcRenderer.invoke("pdf:import", paths),
   spelling: {
     suggest: (word: string) =>
       webFrame.isWordMisspelled(word)
@@ -85,6 +89,13 @@ const api: LunarscribeApi = {
   reloadApp: () => ipcRenderer.send("app:reload"),
   readExternalFile: (path: string): Promise<OpenedExternalFile> =>
     ipcRenderer.invoke("external-files:read", path),
+  openExternalPdf: (path: string): Promise<ExternalFile> =>
+    ipcRenderer.invoke("external-files:open-pdf", path),
+  readExternalPdf: (
+    path: string,
+    knownModifiedAt: number | null,
+  ): Promise<PdfFile> =>
+    ipcRenderer.invoke("external-files:read-pdf", path, knownModifiedAt),
   saveExternalFile: (path: string, markdown: string): Promise<void> =>
     ipcRenderer.invoke("external-files:save", path, markdown),
   renameExternalFile: (

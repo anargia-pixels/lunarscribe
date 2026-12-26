@@ -1,15 +1,14 @@
 import {
   type FileExtension,
   getFileExtension,
+  isPdfFileName,
+  isSyncedFileName,
+  isViewedFileName,
   stemOf,
   toFileStem,
 } from "@lunarscribe/utils/file-kinds";
 import type { FileSearchMatch } from "@lunarscribe/utils/file-search";
-import {
-  imageMimeType,
-  isImageFileName,
-  splitImageFileName,
-} from "@lunarscribe/utils/images";
+import { imageMimeType, isImageFileName } from "@lunarscribe/utils/images";
 import { createOperationQueue } from "@lunarscribe/utils/operation-queue";
 import {
   baseNameOf,
@@ -21,7 +20,7 @@ import {
 import type { SavedEntries } from "@lunarscribe/utils/saved-paths";
 import { isSameSyncContent } from "@lunarscribe/utils/sync/types";
 import type { SyncContent } from "@lunarscribe/utils/sync/types";
-import { Directory, File, Paths } from "expo-file-system";
+import { Directory, File, FileMode, Paths } from "expo-file-system";
 
 /** Saved markdown and drawings, in `lunarscribe/` inside the app's Documents folder. */
 const folder = new Directory(Paths.document, "lunarscribe");
@@ -77,13 +76,11 @@ function availableName(
   return name;
 }
 
-/** A saved file's extension, kept when it moves; images keep theirs as written. */
+/** A saved file's extension, kept when it moves; images and PDFs keep theirs as written. */
 function extensionOf(name: string) {
   return (
     getFileExtension(name) ??
-    (isImageFileName(name)
-      ? splitImageFileName(baseNameOf(name)).extension
-      : "")
+    (isViewedFileName(name) ? name.slice(name.lastIndexOf(".")) : "")
   );
 }
 
@@ -115,11 +112,11 @@ function ensureFolder() {
 
 /**
  * Saved files and folders, named by their paths and sorted; hidden entries are skipped.
- * `isListed` picks the files by name: markdown, drawings, and images unless set.
+ * `isListed` picks the files by name: markdown, drawings, images, and PDFs unless set.
  */
 export function listEntries(
   isListed = (name: string) =>
-    getFileExtension(name) !== null || isImageFileName(name),
+    getFileExtension(name) !== null || isViewedFileName(name),
 ): SavedEntries {
   ensureFolder();
 
@@ -149,7 +146,7 @@ export function listEntries(
   return entries;
 }
 
-/** Saved notes, drawings, and image paths, sorted. */
+/** Saved notes, drawings, image, and PDF paths, sorted. */
 export function listFiles() {
   return listEntries().files;
 }
@@ -166,6 +163,106 @@ export async function readImageDataUrl(name: string) {
   return file.exists
     ? `data:${imageMimeType(name)};base64,${await file.base64()}`
     : null;
+}
+
+/** A saved PDF's size in bytes, or null when it is missing. */
+export function readPdfSize(name: string) {
+  return queueFileOperation(FOLDER_KEY, async () => {
+    const file = fileOf(name);
+
+    return file.exists ? file.size : null;
+  });
+}
+
+/**
+ * Up to `length` bytes of a saved PDF from `offset`, as base64, so a large file reaches
+ * the PDF page in pieces rather than as one huge string.
+ */
+export function readPdfChunk(name: string, offset: number, length: number) {
+  return queueFileOperation(FOLDER_KEY, async () => {
+    const handle = fileOf(name).open(FileMode.ReadOnly);
+
+    try {
+      handle.offset = offset;
+
+      const bytes = handle.readBytes(length);
+      let binary = "";
+
+      // In slices, as one call takes only so many arguments.
+      for (let start = 0; start < bytes.length; start += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+      }
+
+      return btoa(binary);
+    } finally {
+      handle.close();
+    }
+  });
+}
+
+/**
+ * Copies `from` over `to`. The native copy streams the file, so a large one never has to
+ * fit in memory. It fails for some `content:` sources, which are read and written instead.
+ */
+async function copyContents(from: File, to: File) {
+  try {
+    await from.copy(to, { overwrite: true });
+  } catch (error) {
+    console.warn("Unable to copy the picked file, reading it instead.", error);
+    to.write(await from.bytes());
+  }
+}
+
+/**
+ * Copies a PDF into the top folder as `fileName`, never over another file, and returns its
+ * name. A PDF already saved under that name is reused, so opening it again adds no copy.
+ */
+export function importPdf(source: File, fileName: string) {
+  return queueFileOperation(FOLDER_KEY, async () => {
+    ensureFolder();
+
+    const title = fileName.replace(/\.pdf$/iu, "");
+
+    const stem = toFileStem(title).replace(/^\.+/u, "") || "document";
+    // Hidden, so a copy that is not finished is never listed.
+    const copy = new File(folder, ".import.pdf");
+
+    try {
+      await copyContents(source, copy);
+
+      // Also the numbered names, as another PDF may already hold `<stem>.pdf`.
+      const saved = folder.list().find((entry) => {
+        const isSameStem =
+          entry.name === `${stem}.pdf` ||
+          (entry.name.startsWith(`${stem}_`) &&
+            /^\d+\.pdf$/u.test(entry.name.slice(stem.length + 1)));
+
+        return (
+          isSameStem &&
+          entry instanceof File &&
+          entry.size === copy.size &&
+          entry.md5 === copy.md5
+        );
+      });
+
+      if (saved) {
+        return saved.name;
+      }
+
+      const name = availableName("", stem, ".pdf", null);
+
+      await copy.move(fileOf(name));
+
+      return name;
+    } finally {
+      // `move` points `copy` at the new file, so only a leftover is removed.
+      const leftover = new File(folder, ".import.pdf");
+
+      if (leftover.exists) {
+        leftover.delete();
+      }
+    }
+  });
 }
 
 export function readFile(name: string) {
@@ -227,13 +324,13 @@ export function moveFile(name: string, parent: string) {
   });
 }
 
-/** Renames a saved image to `<title><its extension>` in its folder; returns its new name. */
-export function renameImage(name: string, title: string) {
+/** Renames a saved image or PDF to `<title><its extension>` in its folder; returns its new name. */
+export function renameViewedFile(name: string, title: string) {
   return queueFileOperation(FOLDER_KEY, async () => {
     const stem = toFileStem(title);
 
     if (!stem || stem.startsWith(".")) {
-      throw new Error("Enter a name for the image.");
+      throw new Error("Enter a name for the file.");
     }
 
     const renamed = availableName(
@@ -330,7 +427,9 @@ export function readSyncedFiles(name: string | null) {
   return queueFileOperation(FOLDER_KEY, async () => {
     const records: SavedFileRecord[] = [];
 
-    for (const candidate of name === null ? listFiles() : [name]) {
+    const names = name === null ? listEntries(isSyncedFileName).files : [name];
+
+    for (const candidate of names) {
       const record = await readRecord(candidate);
 
       if (record) {
@@ -394,8 +493,12 @@ export async function searchFiles(query: string): Promise<FileSearchMatch[]> {
       continue;
     }
 
-    // Drawings are scene JSON and images are bytes; only their names are searchable.
-    if (getFileExtension(name) === ".draw" || isImageFileName(name)) {
+    // Drawings are scene JSON, images and PDFs are bytes; only their names are searchable.
+    if (
+      getFileExtension(name) === ".draw" ||
+      isImageFileName(name) ||
+      isPdfFileName(name)
+    ) {
       continue;
     }
 

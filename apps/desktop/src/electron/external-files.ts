@@ -14,11 +14,12 @@ import {
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { isTextFile } from "@lunarscribe/utils/file-kinds";
+import { isPdfFileName, isTextFile } from "@lunarscribe/utils/file-kinds";
 import { createOperationQueue } from "@lunarscribe/utils/operation-queue";
 import { INVALID_NAME_CHARACTERS } from "@lunarscribe/utils/saved-paths";
 import { app, BrowserWindow, ipcMain } from "electron";
 
+import type { PdfFile } from "../lib/bridge";
 import type { ExternalFile, OpenedExternalFile } from "../lib/editor-files";
 
 const pendingPaths = new Set<string>();
@@ -26,6 +27,9 @@ const pendingPaths = new Set<string>();
 const readyWindows = new Set<number>();
 
 const openedPaths = new Set<string>();
+
+// Apart from `openedPaths`, so an opened PDF can be read and renamed but never written over.
+const openedPdfPaths = new Set<string>();
 
 const queueFileWrite = createOperationQueue();
 
@@ -40,6 +44,63 @@ const UNSUPPORTED_LINK_CODES = [
 /** Whether `path` is a canonical external file path the user opened in this session. */
 export function isOpenedExternalPath(path: string) {
   return openedPaths.has(path);
+}
+
+/** Local text files open in the editor, and PDFs in the viewer. */
+function isOpenable(path: string) {
+  return isTextFile(path) || isPdfFileName(path);
+}
+
+/** Allows a local PDF to be read, by its canonical path. */
+async function openPdfFile(path: string): Promise<ExternalFile> {
+  if (!isAbsolute(path) || !isPdfFileName(path)) {
+    throw new Error("Choose a local .pdf file.");
+  }
+
+  const canonicalPath = await realpath(path);
+
+  if (!(await stat(canonicalPath)).isFile()) {
+    throw new Error("The PDF path must be a file.");
+  }
+
+  // A link to a file without `.pdf` in its name keeps the link's path, so it shows as a PDF.
+  const shownPath = isPdfFileName(canonicalPath) ? canonicalPath : path;
+
+  openedPdfPaths.add(shownPath);
+
+  return { path: shownPath, sourcePath: path, name: basename(path) };
+}
+
+/** Reads an opened PDF, unless it still has the modification time `knownModifiedAt`. */
+async function readPdfFile(
+  path: string,
+  knownModifiedAt: number | null,
+): Promise<PdfFile> {
+  if (!openedPdfPaths.has(path)) {
+    throw new Error("Open the PDF before reading it.");
+  }
+
+  const info = await stat(path).catch((cause: NodeJS.ErrnoException) => {
+    if (cause.code === "ENOENT") {
+      return null;
+    }
+
+    throw cause;
+  });
+
+  if (!info) {
+    return { status: "missing" };
+  }
+
+  const { mtimeMs } = info;
+
+  return mtimeMs === knownModifiedAt
+    ? { status: "unchanged" }
+    : {
+        status: "ready",
+        bytes: new Uint8Array(await readFile(path)),
+        modifiedAt: mtimeMs,
+      };
 }
 
 /** Reads local text files; canonical paths deduplicate aliases while source paths survive reopening. */
@@ -128,12 +189,14 @@ async function renameTextFile(
   sourcePath: string,
   title: string,
 ): Promise<ExternalFile> {
+  const allowed = openedPdfPaths.has(path) ? openedPdfPaths : openedPaths;
+
   if (
-    !openedPaths.has(path) ||
+    !allowed.has(path) ||
     !isAbsolute(sourcePath) ||
-    !isTextFile(sourcePath)
+    !isOpenable(sourcePath)
   ) {
-    throw new Error("Open the text file before renaming it.");
+    throw new Error("Open the file before renaming it.");
   }
 
   const stem = title.trim();
@@ -169,8 +232,8 @@ async function renameTextFile(
       throw error;
     }
 
-    openedPaths.delete(path);
-    openedPaths.add(renamedPath);
+    allowed.delete(path);
+    allowed.add(renamedPath);
 
     return { path: renamedPath, sourcePath: renamedSourcePath, name };
   });
@@ -230,7 +293,7 @@ export function queueExternalFiles(
         }
       }
 
-      if (isTextFile(path)) {
+      if (isOpenable(path)) {
         pendingPaths.add(resolve(workingDirectory, path));
       }
     } catch {
@@ -245,6 +308,14 @@ export function queueExternalFiles(
 export function registerExternalFiles() {
   ipcMain.handle("external-files:read", (_event, path: string) =>
     readTextFile(path),
+  );
+  ipcMain.handle("external-files:open-pdf", (_event, path: string) =>
+    openPdfFile(path),
+  );
+  ipcMain.handle(
+    "external-files:read-pdf",
+    (_event, path: string, knownModifiedAt: number | null) =>
+      readPdfFile(path, knownModifiedAt),
   );
   ipcMain.handle(
     "external-files:save",

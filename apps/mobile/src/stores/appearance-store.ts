@@ -1,3 +1,7 @@
+import type {
+  PdfLayout,
+  PdfPageColor,
+} from "@lunarscribe/components/pdf/pdf-viewer";
 import { savedColorTheme } from "@lunarscribe/components/themes/color-themes";
 import { Appearance } from "react-native";
 import { create } from "zustand";
@@ -10,7 +14,13 @@ type AppearanceStore = {
   theme: Theme;
   lightColorTheme: string | null; // null = the colors in global.css
   darkColorTheme: string | null; // null = the colors in global.css
+  /** Whether PDF pages show light on dark. */
+  pdfPageColor: PdfPageColor;
+  /** How PDF pages are laid out. */
+  pdfLayout: PdfLayout;
   setTheme: (theme: Theme) => void;
+  setPdfPageColor: (pdfPageColor: PdfPageColor) => void;
+  setPdfLayout: (pdfLayout: PdfLayout) => void;
   setLightColorTheme: (colorTheme: string | null) => void;
   setDarkColorTheme: (colorTheme: string | null) => void;
   /** Drops both color themes, so the colors in global.css apply again. */
@@ -24,7 +34,12 @@ export const useAppearanceStore = create<AppearanceStore>()(
       theme: Appearance.getColorScheme() === "dark" ? "dark" : "light",
       lightColorTheme: null,
       darkColorTheme: null,
+      pdfPageColor: "original",
+      // Phones read PDFs as a book, one page at a time.
+      pdfLayout: "page",
       setTheme: (theme) => set({ theme }),
+      setPdfPageColor: (pdfPageColor) => set({ pdfPageColor }),
+      setPdfLayout: (pdfLayout) => set({ pdfLayout }),
       setLightColorTheme: (lightColorTheme) => set({ lightColorTheme }),
       setDarkColorTheme: (darkColorTheme) => set({ darkColorTheme }),
       resetColorThemes: () =>

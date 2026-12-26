@@ -69,6 +69,9 @@ const config = getDefaultConfig(__dirname);
 
 config.cacheVersion = localPluginCacheVersion();
 
+// PDFium's WebAssembly ships as an asset the PDF screen hands to its WebView.
+config.resolver.assetExts = [...config.resolver.assetExts, "wasm"];
+
 // Skip native sources and generated prebuild folders: they hold no JS and slow crawling.
 config.resolver.blockList = [
   ...config.resolver.blockList,

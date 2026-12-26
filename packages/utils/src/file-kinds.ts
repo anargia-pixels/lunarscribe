@@ -45,6 +45,16 @@ export function kindOf(fileName: string): EditorKind {
     : "markdown";
 }
 
+/** Whether `name` is a PDF, which opens in the PDF viewer. */
+export function isPdfFileName(name: string) {
+  return name.toLowerCase().endsWith(".pdf");
+}
+
+/** A saved file that is only viewed, never a buffer: an image or a PDF. */
+export function isViewedFileName(name: string) {
+  return isImageFileName(name) || isPdfFileName(name);
+}
+
 // Titles
 /** A file's name without its folders or extension, which is its buffer title. */
 export function stemOf(fileName: string) {

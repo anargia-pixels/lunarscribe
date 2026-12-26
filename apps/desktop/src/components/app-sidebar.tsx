@@ -18,6 +18,7 @@ import {
   SidebarSavedFilesDropZone,
 } from "@lunarscribe/components/sidebar/sidebar-folder-tree";
 import { SidebarResizeRail } from "@lunarscribe/components/sidebar/sidebar-resize-rail";
+import { Input } from "@lunarscribe/components/ui/input";
 import {
   Sidebar,
   SidebarContent,
@@ -29,11 +30,11 @@ import {
   BUFFER_EXTENSIONS,
   getFileExtension,
   isTextFile,
+  isViewedFileName,
   stemOf,
   toBufferTitle,
   toFileStem,
 } from "@lunarscribe/utils/file-kinds";
-import { isImageFileName } from "@lunarscribe/utils/images";
 import { formatTimeAgo } from "@lunarscribe/utils/relative-time";
 import {
   allFolders,
@@ -54,7 +55,7 @@ import {
   useHotkeyHints,
   useHotkeys,
 } from "@tanstack/react-hotkeys";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AboutPane } from "@/components/settings-dialog/about-pane";
 import { AppearancePane } from "@/components/settings-dialog/appearance-pane";
@@ -82,14 +83,16 @@ type FileDialogState =
 
 /**
  * The saved name a rename of `name` to `title` asks for. Notes and drawings take a
- * snake_case title; images keep the title as typed. The extension stays the same.
+ * snake_case title; images and PDFs keep the title as typed. The extension stays the same.
  */
 function renamedFileName(name: string, title: string) {
-  const extension = isImageFileName(name)
+  const extension = isViewedFileName(name)
     ? name.slice(name.lastIndexOf("."))
     : (getFileExtension(name) ?? name.slice(name.lastIndexOf(".")));
 
-  const stem = toFileStem(isImageFileName(name) ? title : toBufferTitle(title));
+  const stem = toFileStem(
+    isViewedFileName(name) ? title : toBufferTitle(title),
+  );
 
   return joinSavedPath(folderOf(name), `${stem}${extension}`);
 }
@@ -121,6 +124,7 @@ export function AppSidebar() {
   const [menu, setMenu] = useState<FileMenuState | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
   const [isForcingSync, setIsForcingSync] = useState(false);
   const [nowMs, setNowMs] = useState(Date.now);
   const accessedAt = useFileAccessStore((state) => state.accessedAt);
@@ -162,7 +166,7 @@ export function AppSidebar() {
   const shownHints = useHotkeyHints();
 
   const activeBuffer = useActiveBuffer();
-  const viewedImage = useBufferStore((state) => state.viewedImage);
+  const viewedFile = useBufferStore((state) => state.viewedFile);
   const externalFiles = useBufferStore((state) => state.externalFiles);
 
   const openExternalFiles = useBufferStore((state) => state.openExternalFiles);
@@ -184,8 +188,10 @@ export function AppSidebar() {
 
   // The file the title bar names; null while the active buffer has no file yet.
   const activeTarget: FileTarget | null =
-    viewedImage !== null
-      ? { kind: "saved", name: viewedImage }
+    viewedFile !== null
+      ? (externalTargets.find(
+          (target) => target.kind === "external" && target.path === viewedFile,
+        ) ?? { kind: "saved", name: viewedFile })
       : activeBuffer?.externalPath
         ? (externalTargets.find(
             (target) =>
@@ -397,6 +403,25 @@ export function AppSidebar() {
     );
   }
 
+  /** Copies PDFs picked in the file dialog into the documents folder and opens one. */
+  function importPdfs(files: FileList) {
+    const paths = Array.from(files, (file) =>
+      window.lunarscribe.getPathForFile(file),
+    );
+
+    return runFileAction(
+      async () => {
+        const [first] = await window.lunarscribe.importPdfs(paths);
+
+        if (first) {
+          await openFile(first);
+        }
+      },
+      "Unable to import PDF",
+      "The PDF could not be copied.",
+    );
+  }
+
   /** Starts a buffer that saves into `folder`, opening the folder so it shows there. */
   function createIn(kind: "markdown" | "drawing", folder: string) {
     createBuffer(kind, files, folder);
@@ -459,18 +484,19 @@ export function AppSidebar() {
         ? formatForDisplay(quickSwitchHotkey.hotkey)
         : undefined;
 
-    // An image in the viewer replaces the active buffer on screen.
+    // An image or PDF in the viewer replaces the active buffer on screen.
     const isActive =
-      viewedImage !== null
-        ? target.kind === "saved" && target.name === viewedImage
+      viewedFile !== null
+        ? (target.kind === "saved" ? target.name : target.path) === viewedFile
         : target.kind === "saved"
           ? target.name === activeBuffer?.fileName
           : target.path === activeBuffer?.externalPath;
 
     // Force sync replaces text through open buffers, so images sync with Sync now.
+    // PDFs are not synced.
     // Without a sync provider, the menu leaves the force sync items out.
     const canSyncAlone =
-      hasSync && target.kind === "saved" && !isImageFileName(target.name);
+      hasSync && target.kind === "saved" && !isViewedFileName(target.name);
 
     return (
       <SidebarFileItem
@@ -538,6 +564,25 @@ export function AppSidebar() {
 
   return (
     <>
+      {/* Outside the sidebar, so the picked files arrive even if its sheet closes. */}
+      <Input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        multiple
+        className="hidden"
+        aria-label="Import PDF"
+        onChange={(event) => {
+          const { files } = event.currentTarget;
+
+          if (files?.length) {
+            void importPdfs(files);
+          }
+
+          // So picking the same file again still reports a change.
+          event.currentTarget.value = "";
+        }}
+      />
       <Sidebar side="left">
         <AppSidebarHeader
           version={__APP_VERSION__}
@@ -546,6 +591,7 @@ export function AppSidebar() {
           onNewFolder={() => setDialog({ kind: "new-folder", parent: "" })}
           onCollapseFolders={collapseFolders}
           onSearch={() => setIsSearchOpen(true)}
+          onImportPdf={() => pdfInputRef.current?.click()}
           keybinds={{
             search: toKeybind(appHotkeys["file.search"].hotkey),
           }}

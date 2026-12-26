@@ -57,6 +57,15 @@ file storage, Excalidraw drawings, and PDF and DOCX export.
   BMP, and ICO files. Images appear in the sidebar with notes: select one to view it, and
   rename, move, or drag it onto a folder like a note. Renaming or moving an image updates
   the notes that embed it. Images sync with notes and drawings.
+- **PDFs:** Choose **+ → Import PDF** to copy a PDF into your files. You can also drop a
+  PDF on the desktop app, or open it with Lunarscribe from your system. The desktop app
+  opens it in place; the mobile app copies it in. The outline lists the PDF's table of
+  contents; select an entry to jump there. You can search the text, select and copy it,
+  and follow links. The layout menu offers **Scrolling**, **Single page**, and **Two
+  pages**; the last two turn pages with a 3D curl. A PDF reopens where you left it. The
+  color menu offers original, sepia, and dark pages, and a locked PDF asks for its
+  password, which is never saved. PDFium renders the pages on your device. PDFs do not
+  sync yet.
 - **Drawings:** The app has an Excalidraw canvas to create and edit drawings. Lunarscribe
   saves drawing scenes as local `.draw` files.
 - **Frontmatter:** A buffer's markdown can start with frontmatter, a block of YAML
@@ -74,12 +83,12 @@ file storage, Excalidraw drawings, and PDF and DOCX export.
   file path for three seconds. Conflicts and sync failures show toasts. Google Drive and
   Dropbox use browser sign-in and renew access automatically. Refer to
   [Syncing saved writing](docs/features/001-syncing.md) for setup and conflict behavior.
-- **External files:** The editor opens `.md`, `.markdown`, and `.txt` files. You can drag
-  files into the markdown editor or give their paths to the desktop app. Packaged apps
-  support file associations and `lunarscribe://open?path=...` links. Lunarscribe saves
-  changes to the original file. When another program, such as an AI agent, changes an open
-  file, the editor reloads it. If you have unsaved edits, a message asks whether to keep
-  your edits or load the file, and autosave waits until you choose.
+- **External files:** The app opens `.md`, `.markdown`, `.txt`, and `.pdf` files. You can
+  drag files into the app or give their paths to the desktop app. Packaged apps support
+  file associations and `lunarscribe://open?path=...` links. Lunarscribe saves changes to
+  the original text file. When another program, such as an AI agent, changes an open file,
+  the editor reloads it. If you have unsaved edits, a message asks whether to keep your
+  edits or load the file, and autosave waits until you choose.
 - **Sidebar:** The sidebar lists saved notes and drawings in alphabetical order, grouped
   into folders that expand and collapse, followed by external files, which have an arrow
   before their names. Drag a file onto a folder to move it there, or use **Move to** in

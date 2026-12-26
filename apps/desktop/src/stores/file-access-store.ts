@@ -1,3 +1,4 @@
+import type { PdfPosition } from "@lunarscribe/components/pdf/pdf-viewer";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -9,21 +10,24 @@ type FileAccessStore = {
   accessedAt: Record<string, number>;
   /** Editor scroll position in CSS pixels, by `fileKey`. */
   scrollTops: Record<string, number>;
+  /** Where each PDF was left, by `fileKey`. */
+  pdfPositions: Record<string, PdfPosition>;
   /** Marks `key` accessed now, skipping repeats within a minute. */
   recordAccess: (key: string) => void;
   /** Keeps a renamed file's access time and scroll position under its new key. */
   moveAccess: (fromKey: string, toKey: string) => void;
   setScrollTop: (key: string, scrollTop: number) => void;
+  setPdfPosition: (key: string, position: PdfPosition) => void;
   /** Forgets the scroll positions of deleted or removed files. */
   forgetScrollTops: (keys: readonly string[]) => void;
 };
 
 /** `entries` with `fromKey`'s value moved to `toKey`; `merge` settles a value already there. */
-function moveEntry(
-  entries: Record<string, number>,
+function moveEntry<Value>(
+  entries: Record<string, Value>,
   fromKey: string,
   toKey: string,
-  merge: (moved: number, existing: number | undefined) => number,
+  merge: (moved: Value, existing: Value | undefined) => Value,
 ) {
   const { [fromKey]: moved, ...rest } = entries;
 
@@ -43,6 +47,7 @@ export const useFileAccessStore = create<FileAccessStore>()(
     (set) => ({
       accessedAt: {},
       scrollTops: {},
+      pdfPositions: {},
       recordAccess: (key) =>
         set((state) => {
           const now = Date.now();
@@ -69,16 +74,31 @@ export const useFileAccessStore = create<FileAccessStore>()(
                   toKey,
                   (moved) => moved,
                 ),
+                pdfPositions: moveEntry(
+                  state.pdfPositions,
+                  fromKey,
+                  toKey,
+                  (moved) => moved,
+                ),
               },
         ),
       setScrollTop: (key, scrollTop) =>
         set((state) => ({
           scrollTops: { ...state.scrollTops, [key]: scrollTop },
         })),
+      setPdfPosition: (key, position) =>
+        set((state) => ({
+          pdfPositions: { ...state.pdfPositions, [key]: position },
+        })),
       forgetScrollTops: (keys) =>
         set((state) => ({
           scrollTops: Object.fromEntries(
             Object.entries(state.scrollTops).filter(
+              ([key]) => !keys.includes(key),
+            ),
+          ),
+          pdfPositions: Object.fromEntries(
+            Object.entries(state.pdfPositions).filter(
               ([key]) => !keys.includes(key),
             ),
           ),

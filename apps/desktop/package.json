@@ -24,6 +24,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@embedpdf/pdfium": "catalog:",
     "@lunarscribe/components": "workspace:*",
     "@lunarscribe/utils": "workspace:*",
     "@tailwindcss/vite": "catalog:",
@@ -81,6 +82,16 @@
         "icon": "icon.icns",
         "role": "Editor",
         "mimeType": "text/plain"
+      },
+      {
+        "ext": [
+          "pdf"
+        ],
+        "name": "PDF",
+        "icon": "icon.icns",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "mimeType": "application/pdf"
       }
     ],
     "protocols": [
@@ -102,7 +113,8 @@
       "mimeTypes": [
         "text/markdown",
         "text/x-markdown",
-        "text/plain"
+        "text/plain",
+        "application/pdf"
       ],
       "maintainer": "Lunarscribe contributors"
     },

@@ -139,6 +139,34 @@ The read-only view that shows a saved image in place of the markdown editor when
 selected in the sidebar.
 _Avoid_: image preview, lightbox, image editor
 
+**PDF viewer**:
+The read-only view that shows a PDF in place of the markdown editor, with zoom, a page
+number, find, selectable text and links. It reopens a PDF at its reading position. The
+outline sidebar lists the PDF's table of contents. Import PDF copies a PDF into the saved
+files. A PDF that is dropped on the desktop app, or opened from the system, opens in place
+as an external file; the mobile app copies it in. PDFs are not synced.
+_Avoid_: PDF reader, PDF preview, PDF editor
+
+**Page layout**:
+The PDF viewer setting for how pages are placed. _Scrolling_ puts every page in one
+column. _Single page_ shows one page at a time. _Two pages_ shows facing pages like an
+open book. The last two turn pages with a page curl.
+_Avoid_: view mode, reading mode, book mode
+
+**Page curl**:
+The 3D animation of a page that turns.
+_Avoid_: flip animation, page flip
+
+**Page color**:
+The PDF viewer setting for paper and ink. _Original_ shows the PDF as made. _Sepia_
+shows warm cream paper. _Dark_ shows pages light on dark by inverting their colors. It is
+separate from the app's theme and applies to every PDF.
+_Avoid_: dark mode, night mode, warm mode, invert mode
+
+**Reading position**:
+The spot of a PDF the reader last saw, remembered on each device.
+_Avoid_: bookmark, last page
+
 **Inline format**:
 A style applied to a run of text: bold, italic, strikethrough, or inline code.
 _Avoid_: text style, mark
@@ -193,11 +221,11 @@ _Avoid_: drawer, nav, side panel
 
 **Outline sidebar**:
 The collapsible panel on the right of the window listing the active buffer's
-headings as a branched menu: sub-headings branch off a line under their heading,
+headings, or the shown PDF's table of contents, as a branched menu: sub-headings branch off a line under their heading,
 the lines to the caret's section are highlighted, a chevron folds a heading's
 branch, and headings are colored like the editor's. Clicking a heading moves the
-caret to it. It shows only for markdown
-buffers, and Ctrl+Alt+B (⌘+Alt+B on macOS), its rail, or the outline trigger on
+caret to it, or scrolls the PDF to that spot. It shows only for markdown
+buffers and PDFs, and Ctrl+Alt+B (⌘+Alt+B on macOS), its rail, or the outline trigger on
 the right of the header opens and collapses it. The mobile app shows the same list
 in a sheet from the left, opened from its editor header.
 _Avoid_: outline panel, table of contents, TOC, right sidebar

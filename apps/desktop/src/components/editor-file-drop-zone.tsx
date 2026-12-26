@@ -1,4 +1,4 @@
-import { isTextFile } from "@lunarscribe/utils/file-kinds";
+import { isPdfFileName, isTextFile } from "@lunarscribe/utils/file-kinds";
 import { isImageFileName } from "@lunarscribe/utils/images";
 import { useEffect, useRef, useState } from "react";
 import type { DragEvent, ReactNode } from "react";
@@ -21,7 +21,8 @@ function isImageDrag(transfer: DataTransfer) {
 }
 
 /**
- * Opens dropped text files in the markdown editor, whichever editor is shown. Images
+ * Opens dropped text files in the markdown editor and dropped PDFs in the viewer, where
+ * they lie, whichever editor is shown. Images
  * dropped on the markdown editor pass through, so it embeds them at the drop point. Over
  * a drawing (`isDrawing`), only drops holding a text file are taken, so Excalidraw still
  * receives the images and libraries it opens itself.
@@ -63,11 +64,11 @@ export function EditorFileDropZone({
     }
 
     // Chromium hides OS file names until the drop, so a drawing lets drags pass until then.
-    const hasTextFile = Array.from(event.dataTransfer.files).some((file) =>
-      isTextFile(file.name),
+    const hasOpenableFile = Array.from(event.dataTransfer.files).some(
+      (file) => isTextFile(file.name) || isPdfFileName(file.name),
     );
 
-    if (isDrawing && !(event.type === "drop" && hasTextFile)) {
+    if (isDrawing && !(event.type === "drop" && hasOpenableFile)) {
       return false;
     }
 
@@ -112,7 +113,7 @@ export function EditorFileDropZone({
         const paths: string[] = [];
 
         for (const file of event.dataTransfer.files) {
-          if (isTextFile(file.name)) {
+          if (isTextFile(file.name) || isPdfFileName(file.name)) {
             paths.push(window.lunarscribe.getPathForFile(file));
           }
         }

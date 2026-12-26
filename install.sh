@@ -188,7 +188,7 @@ Icon=$ICON_PATH
 StartupWMClass=lunarscribe
 Terminal=false
 Categories=Office;TextEditor;
-MimeType=text/markdown;text/x-markdown;text/plain;x-scheme-handler/lunarscribe;
+MimeType=text/markdown;text/x-markdown;text/plain;application/pdf;x-scheme-handler/lunarscribe;
 EOF
   chmod 644 "$STAGE_DIR/lunarscribe.desktop"
   if [[ -e "$APPLICATION_FOLDER" || -L "$APPLICATION_FOLDER" ]]; then

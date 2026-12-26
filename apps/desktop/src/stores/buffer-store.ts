@@ -7,6 +7,8 @@ import {
   stemOf,
   getFileExtension,
   isTextFile,
+  isViewedFileName,
+  isPdfFileName,
 } from "@lunarscribe/utils/file-kinds";
 import { isImageFileName, rewriteImageEmbeds } from "@lunarscribe/utils/images";
 import { createOperationQueue } from "@lunarscribe/utils/operation-queue";
@@ -53,8 +55,8 @@ export type TextBuffer = {
 export type BufferStore = {
   buffers: TextBuffer[];
   activeId: string;
-  /** Saved image shown in the image viewer in place of the active buffer, or null. */
-  viewedImage: string | null;
+  /** The image or PDF in the viewer: a saved name, or an external PDF's absolute path. */
+  viewedFile: string | null;
   /** File shown when the app last closed, reopened on launch; null for an unsaved buffer. */
   lastOpenedFileName: string | null;
   externalFiles: ExternalFile[];
@@ -193,13 +195,19 @@ function moveSavedAccess(fromName: string, toName: string) {
     );
 }
 
-/** Saved file names inside `folder` that have an access time or scroll position. */
+/** Saved file names inside `folder` that have an access time or a remembered position. */
 function trackedNamesInFolder(folder: string) {
   const savedPrefix = fileKey({ kind: "saved", name: "" });
-  const { accessedAt, scrollTops } = useFileAccessStore.getState();
+
+  const { accessedAt, scrollTops, pdfPositions } =
+    useFileAccessStore.getState();
 
   return [
-    ...new Set([...Object.keys(accessedAt), ...Object.keys(scrollTops)]),
+    ...new Set(
+      [accessedAt, scrollTops, pdfPositions].flatMap((entries) =>
+        Object.keys(entries),
+      ),
+    ),
   ].flatMap((key) => {
     const name = key.slice(savedPrefix.length);
 
@@ -384,7 +392,7 @@ export const useBufferStore = create<BufferStore>()(
     (set, get) => ({
       buffers: [initialBuffer],
       activeId: initialBuffer.id,
-      viewedImage: null,
+      viewedFile: null,
       lastOpenedFileName: null,
       externalFiles: [],
       lastOpenedExternalPath: null,
@@ -591,8 +599,8 @@ export const useBufferStore = create<BufferStore>()(
         queueOperation(fileKey({ kind: "saved", name }), async () => {
           await bufferRestored;
 
-          if (isImageFileName(name)) {
-            set({ viewedImage: name });
+          if (isViewedFileName(name)) {
+            set({ viewedFile: name });
 
             return;
           }
@@ -635,7 +643,7 @@ export const useBufferStore = create<BufferStore>()(
               buffer.id === blank.id ? { ...buffer, folder } : buffer,
             ),
             activeId: blank.id,
-            viewedImage: null,
+            viewedFile: null,
           }));
 
           return;
@@ -667,7 +675,7 @@ export const useBufferStore = create<BufferStore>()(
         set((state) => ({
           buffers: [...state.buffers, buffer],
           activeId: buffer.id,
-          viewedImage: null,
+          viewedFile: null,
         }));
       },
 
@@ -686,8 +694,8 @@ export const useBufferStore = create<BufferStore>()(
                 fileKey({ kind: "saved", name: buffer?.fileName ?? name }),
               ]);
 
-            if (get().viewedImage === name) {
-              set({ viewedImage: null });
+            if (get().viewedFile === name) {
+              set({ viewedFile: null });
             }
           },
         ),
@@ -718,11 +726,12 @@ export const useBufferStore = create<BufferStore>()(
 
             moveSavedAccess(current, moved);
 
-            if (isImageFileName(current) && moved !== current) {
-              movedImage = moved;
+            if (isViewedFileName(current) && moved !== current) {
+              // Only images are embedded, so only their moves update notes.
+              movedImage = isImageFileName(current) ? moved : null;
               set((state) => ({
-                viewedImage:
-                  state.viewedImage === current ? moved : state.viewedImage,
+                viewedFile:
+                  state.viewedFile === current ? moved : state.viewedFile,
               }));
             }
           },
@@ -771,10 +780,10 @@ export const useBufferStore = create<BufferStore>()(
                   }
                 : buffer;
             }),
-            viewedImage:
-              state.viewedImage !== null && isInFolder(state.viewedImage, path)
-                ? replaceFolder(state.viewedImage, path, renamed)
-                : state.viewedImage,
+            viewedFile:
+              state.viewedFile !== null && isInFolder(state.viewedFile, path)
+                ? replaceFolder(state.viewedFile, path, renamed)
+                : state.viewedFile,
           }));
           moveFolderAccess(path, renamed);
 
@@ -813,16 +822,16 @@ export const useBufferStore = create<BufferStore>()(
                 ? { ...buffer, folder: "" }
                 : buffer,
             ),
-            viewedImage:
-              state.viewedImage !== null && isInFolder(state.viewedImage, path)
+            viewedFile:
+              state.viewedFile !== null && isInFolder(state.viewedFile, path)
                 ? null
-                : state.viewedImage,
+                : state.viewedFile,
           }));
         }),
 
       renameFile: async (target, rawTitle) => {
-        if (target.kind === "saved" && isImageFileName(target.name)) {
-          await renameImage(target.name, rawTitle);
+        if (target.kind === "saved" && isViewedFileName(target.name)) {
+          await renameViewedFile(target.name, rawTitle);
 
           return;
         }
@@ -898,6 +907,8 @@ export const useBufferStore = create<BufferStore>()(
             externalFiles: state.externalFiles.filter(
               (file) => file.path !== target.path,
             ),
+            viewedFile:
+              state.viewedFile === target.path ? null : state.viewedFile,
           }));
           useFileAccessStore.getState().forgetScrollTops([fileKey(target)]);
         }),
@@ -913,19 +924,19 @@ export const useBufferStore = create<BufferStore>()(
   ),
 );
 
-/** Renames a saved image in place, then points the embeds of it at the new name. */
-async function renameImage(name: string, title: string) {
+/** Renames a saved image or PDF in place; an image's embeds then point at the new name. */
+async function renameViewedFile(name: string, title: string) {
   let renamed = name;
 
   await queueOperation(fileKey({ kind: "saved", name }), async () => {
     renamed = await window.lunarscribe.renameImage(name, title);
     moveSavedAccess(name, renamed);
     useBufferStore.setState((state) => ({
-      viewedImage: state.viewedImage === name ? renamed : state.viewedImage,
+      viewedFile: state.viewedFile === name ? renamed : state.viewedFile,
     }));
   });
 
-  if (renamed !== name) {
+  if (isImageFileName(name) && renamed !== name) {
     await updateImageEmbeds(name, renamed);
   }
 }
@@ -1002,7 +1013,7 @@ async function openSavedFile(name: string) {
   const open = findFileBuffer({ kind: "saved", name });
 
   if (open) {
-    useBufferStore.setState({ activeId: open.id, viewedImage: null });
+    useBufferStore.setState({ activeId: open.id, viewedFile: null });
 
     return;
   }
@@ -1024,7 +1035,7 @@ async function openSavedFile(name: string) {
   useBufferStore.setState((state) => ({
     buffers: [...state.buffers, buffer],
     activeId: buffer.id,
-    viewedImage: null,
+    viewedFile: null,
   }));
 }
 
@@ -1038,7 +1049,10 @@ async function renameExternalFile(path: string, title: string) {
     throw new Error("The external file is no longer tracked.");
   }
 
-  await window.lunarscribe.readExternalFile(file.sourcePath ?? path);
+  // Main only renames a file opened this session.
+  await (isPdfFileName(file.name)
+    ? window.lunarscribe.openExternalPdf(file.sourcePath ?? path)
+    : window.lunarscribe.readExternalFile(file.sourcePath ?? path));
 
   const renamed = await window.lunarscribe.renameExternalFile(
     path,
@@ -1054,6 +1068,7 @@ async function renameExternalFile(path: string, title: string) {
     );
 
   useBufferStore.setState((state) => ({
+    viewedFile: state.viewedFile === path ? renamed.path : state.viewedFile,
     externalFiles: state.externalFiles.map((candidate) =>
       candidate.path === path ? renamed : candidate,
     ),
@@ -1065,14 +1080,42 @@ async function renameExternalFile(path: string, title: string) {
   }));
 }
 
+/** Tracks an external PDF and shows it in the viewer, in place of the editor. */
+async function viewExternalPdf(path: string) {
+  const trackedFile = useBufferStore
+    .getState()
+    .externalFiles.find((file) => file.path === path);
+
+  const file = await window.lunarscribe.openExternalPdf(
+    trackedFile?.sourcePath ?? path,
+  );
+
+  useBufferStore.setState((state) => ({
+    externalFiles: state.externalFiles.some(
+      (external) => external.path === file.path,
+    )
+      ? state.externalFiles.map((tracked) =>
+          tracked.path === file.path ? file : tracked,
+        )
+      : [...state.externalFiles, file],
+    viewedFile: file.path,
+  }));
+}
+
 /** Opens one external buffer, retaining its source path and reusing an already-open buffer. */
 async function openExternalFile(path: string) {
+  if (isPdfFileName(path)) {
+    await viewExternalPdf(path);
+
+    return;
+  }
+
   const { buffers, externalFiles } = useBufferStore.getState();
 
   const openBuffer = buffers.find((buffer) => buffer.externalPath === path);
 
   if (openBuffer) {
-    useBufferStore.setState({ activeId: openBuffer.id, viewedImage: null });
+    useBufferStore.setState({ activeId: openBuffer.id, viewedFile: null });
 
     return;
   }
@@ -1090,7 +1133,7 @@ async function openExternalFile(path: string) {
     );
 
     if (existingBuffer) {
-      return { activeId: existingBuffer.id, viewedImage: null };
+      return { activeId: existingBuffer.id, viewedFile: null };
     }
 
     const buffer: TextBuffer = {
@@ -1123,7 +1166,7 @@ async function openExternalFile(path: string) {
           )
         : [...state.externalFiles, externalFile],
       activeId: buffer.id,
-      viewedImage: null,
+      viewedFile: null,
     };
   });
 }

@@ -21,6 +21,12 @@ import type { AppInfo, UpdateCheck } from "./updates";
  * The API the preload script exposes as `window.lunarscribe`. The preload checks its
  * implementation against this type, and the renderer reads it from env.d.ts.
  */
+/** A saved PDF as read from disk. */
+export type PdfFile =
+  | { status: "ready"; bytes: Uint8Array<ArrayBuffer>; modifiedAt: number }
+  | { status: "unchanged" }
+  | { status: "missing" };
+
 export type LunarscribeApi = {
   platform: string;
   getSyncStatus: () => Promise<SyncStatus>;
@@ -42,6 +48,10 @@ export type LunarscribeApi = {
   getPathForFile: (file: File) => string;
   /** The URL of an image embed's file next to `note`, or why it can't be shown. */
   resolveImage: (note: ImageNote, target: string) => Promise<ResolvedImage>;
+  /** Reads a saved PDF, unless it still has the modification time `knownModifiedAt`. */
+  readPdf: (name: string, knownModifiedAt: number | null) => Promise<PdfFile>;
+  /** Copies PDFs into the documents folder, never over another file; returns their names. */
+  importPdfs: (paths: string[]) => Promise<string[]>;
   /** Copies images next to `note` without overwriting; returns their embed targets. */
   saveImages: (note: ImageNote, uploads: ImageUpload[]) => Promise<string[]>;
   /** The system spell checker: corrections and the custom dictionary. */
@@ -59,6 +69,13 @@ export type LunarscribeApi = {
   /** Reloads the window, which the window's navigation guard keeps the page from doing itself. */
   reloadApp: () => void;
   readExternalFile: (path: string) => Promise<OpenedExternalFile>;
+  /** Allows an external PDF to be read, and returns its canonical path. */
+  openExternalPdf: (path: string) => Promise<ExternalFile>;
+  /** Reads an opened external PDF, unless it still has the modification time `knownModifiedAt`. */
+  readExternalPdf: (
+    path: string,
+    knownModifiedAt: number | null,
+  ) => Promise<PdfFile>;
   saveExternalFile: (path: string, markdown: string) => Promise<void>;
   renameExternalFile: (
     path: string,
@@ -91,7 +108,7 @@ export type LunarscribeApi = {
     content: string,
     expectedContent: string | null,
   ) => Promise<string>;
-  /** Renames a saved image to `<title><its extension>` in its folder; returns its new name. */
+  /** Renames a saved image or PDF to `<title><its extension>` in its folder; returns its new name. */
   renameImage: (name: string, title: string) => Promise<string>;
   /** Moves a saved file into `folder` (`""` for the top level); returns its new name. */
   moveFile: (name: string, folder: string) => Promise<string>;

@@ -4,6 +4,7 @@ import {
   FolderAddIcon,
   FolderOpenIcon,
   MinusSignSquareIcon,
+  Pdf01Icon,
   PlusSignIcon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
@@ -33,7 +34,8 @@ import "./app-sidebar-header.css";
 
 /**
  * The Lunarscribe logo above the search bar, the New menu and collapse folders. The search
- * bar opens the file palette. Open file joins the New menu only when `onOpenFile` is given,
+ * bar opens the file palette. Import PDF joins the New menu only when `onImportPdf` is
+ * given. Open file joins the New menu only when `onOpenFile` is given,
  * and collapse folders shows when `onCollapseFolders` is given. Hovering the logo shows
  * `version` when it is given. With `keybinds`, the app listens for the search key itself
  * and the hint shows its keys; `null` means unassigned.
@@ -44,6 +46,7 @@ export function AppSidebarHeader({
   onOpenFile,
   onNewDrawing,
   onNewFolder,
+  onImportPdf,
   onCollapseFolders,
   onSearch,
   keybinds,
@@ -53,6 +56,7 @@ export function AppSidebarHeader({
   onOpenFile?: () => void;
   onNewDrawing: () => void;
   onNewFolder: () => void;
+  onImportPdf?: () => void;
   onCollapseFolders?: () => void;
   onSearch: () => void;
   keybinds?: { search: Keybind | null };
@@ -131,6 +135,15 @@ export function AppSidebarHeader({
                     <HugeiconsIcon icon={FolderAddIcon} strokeWidth={2} />
                     New folder
                   </DropdownMenuItem>
+                  {onImportPdf && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={onImportPdf}>
+                        <HugeiconsIcon icon={Pdf01Icon} strokeWidth={2} />
+                        Import PDF
+                      </DropdownMenuItem>
+                    </>
+                  )}
                   {onOpenFile && (
                     <>
                       <DropdownMenuSeparator />

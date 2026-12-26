@@ -86,6 +86,15 @@ config.transformer.minifierConfig = {
   sourceMap: false,
 };
 
+// Run the DOM page globals before any module of a page; see that file for why. Metro only
+// runs it in bundles that import it. Expo ignores `getPolyfills` for web bundles.
+const { getModulesRunBeforeMainModule } = config.serializer;
+
+config.serializer.getModulesRunBeforeMainModule = (entryFile) => [
+  ...getModulesRunBeforeMainModule(entryFile),
+  require.resolve("./src/components/dom-page-globals.ts"),
+];
+
 // The editor DOM components are bundled for the web; pick production builds there,
 // which is also the only condition Excalidraw's CSS export provides.
 config.resolver.unstable_conditionsByPlatform = {

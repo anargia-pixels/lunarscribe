@@ -27,6 +27,8 @@ const EXPECTED_VERSION_CODE = "1";
 
 const PROJECT_ROOT = join(import.meta.dir, "..");
 
+const EDITOR_BUNDLES = "assets/www.bundle/";
+
 const HERMES_MAGIC = new Uint8Array([
   0xc6, 0x1f, 0xbc, 0x03, 0xc1, 0x03, 0x19, 0x1f,
 ]);
@@ -642,6 +644,64 @@ function comparableBytes(entry: ZipEntry): Uint8Array {
   return copy;
 }
 
+/**
+ * Metro numbers the modules of the editor pages in the order it finds them, so their
+ * chunk names differ between builds. The pages, file count and total size still match,
+ * and each page must find its scripts.
+ */
+function assertSameEditors(before: ZipEntry[], after: ZipEntry[]) {
+  const totalsOf = (entries: ZipEntry[]) => {
+    const pages: string[] = [];
+    let count = 0;
+    let size = 0;
+
+    for (const entry of entries) {
+      if (entry.name.startsWith(EDITOR_BUNDLES)) {
+        count += 1;
+        size += entry.uncompressedSize;
+
+        if (entry.name.endsWith(".html")) {
+          pages.push(entry.name);
+        }
+      }
+    }
+
+    return { pages: pages.sort().join(), count, size };
+  };
+
+  const expected = totalsOf(before);
+  const actual = totalsOf(after);
+
+  if (
+    expected.pages !== actual.pages ||
+    expected.count !== actual.count ||
+    Math.abs(expected.size - actual.size) > expected.size / 1000
+  ) {
+    throw new Error(
+      `The repack does not rebuild the editor pages: ${actual.count} files of ${actual.size} bytes, not ${expected.count} of ${expected.size}.`,
+    );
+  }
+
+  const names = new Set(after.map(({ name }) => name));
+
+  for (const entry of after) {
+    if (
+      !entry.name.startsWith(EDITOR_BUNDLES) ||
+      !entry.name.endsWith(".html")
+    ) {
+      continue;
+    }
+
+    const html = textDecoder.decode(inflateEntry(entry));
+
+    for (const [, script] of html.matchAll(/src="\.\/([^"]+\.js)"/gu)) {
+      if (!names.has(`${EDITOR_BUNDLES}${script}`)) {
+        throw new Error(`${entry.name} asks for a missing script: ${script}`);
+      }
+    }
+  }
+}
+
 /** Fails unless `after` holds the files of `before`, apart from version and build time. */
 function assertSameFiles(before: ZipEntry[], after: ZipEntry[]) {
   const comparable = (entries: ZipEntry[]) =>
@@ -649,6 +709,7 @@ function assertSameFiles(before: ZipEntry[], after: ZipEntry[]) {
       entries.flatMap((entry) =>
         entry.name === "AndroidManifest.xml" ||
         entry.name === "assets/app.manifest" ||
+        entry.name.startsWith(EDITOR_BUNDLES) ||
         isJarSignatureEntry(entry.name)
           ? []
           : [[entry.name, entry] as const],
@@ -847,7 +908,7 @@ async function repackApk(
         entry.name === "assets/index.android.bundle" ||
         entry.name === "assets/app.manifest" ||
         entry.name === "assets/app.config" ||
-        entry.name.startsWith("assets/www.bundle/") ||
+        entry.name.startsWith(EDITOR_BUNDLES) ||
         isJarSignatureEntry(entry.name)
       ) {
         continue;
@@ -869,7 +930,7 @@ async function repackApk(
       const fileBytes = await Bun.file(join(wwwBundleDir, relPath)).bytes();
 
       replacedEntries.push(
-        createZipEntry(`assets/www.bundle/${relPath}`, fileBytes, false),
+        createZipEntry(`${EDITOR_BUNDLES}${relPath}`, fileBytes, false),
       );
     }
 
@@ -921,6 +982,7 @@ async function repackApk(
 
     if (isExpectedSame) {
       assertSameFiles(baseEntries, outEntries);
+      assertSameEditors(baseEntries, outEntries);
     }
 
     console.log(

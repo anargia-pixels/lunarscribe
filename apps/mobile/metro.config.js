@@ -13,9 +13,11 @@ const LOCAL_BUILD_PLUGINS = [
   "excalidraw-assets-babel-plugin.js",
   "icon-imports-babel-plugin.js",
   "inline-fonts-postcss-plugin.js",
+  // The icon plugin writes file paths of the installed icon packages into the output.
+  "../../bun.lock",
 ];
 
-/** Hash local transform plugins so editing any of them invalidates Metro's cache. */
+/** Hash local transform plugins and the lockfile, so changing one invalidates Metro's cache. */
 function localPluginCacheVersion() {
   const hash = createHash("sha256");
 

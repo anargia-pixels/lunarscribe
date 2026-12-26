@@ -111,6 +111,7 @@ jobs:
     timeout-minutes: 75
     permissions:
       contents: write
+      actions: write
     env:
       ASSET: lunarscribe-android-arm64.apk
     steps:
@@ -153,9 +154,15 @@ jobs:
       - run: bunx expo prebuild --platform android --no-install
         working-directory: apps/mobile
       - name: Name the native APK shell
-        run:
-          echo "SHELL_KEY=$(.github/scripts/android-shell-key.sh "$RUNTIME")" >>
-          "$GITHUB_ENV"
+        run: |
+          key=$(.github/scripts/android-shell-key.sh "$RUNTIME")
+          echo "SHELL_KEY=$key" >> "$GITHUB_ENV"
+      # A forced build means the cached shell is suspect, so later releases must not reuse it.
+      - name: Drop the cached native APK shell
+        if: inputs.force_native_build == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh cache delete "android-native-shell-arm64-$SHELL_KEY" || true
       # Reuse a prebuilt arm64 APK with the same native runtime and build settings when
       # there is one (warmed on main by android-cache.yml, or from the last release).
       - name: Restore cached native APK shell
@@ -187,27 +194,24 @@ jobs:
               -O /var/tmp/android-native-shell/base.apk || rm -f /var/tmp/android-native-shell/base.apk
           fi
       # Fast path: re-bundle JS/DOM/manifest/config, update versionName, 16KB-align and
-      # re-sign without invoking Gradle/NDK/CMake/R8. Exits 2 to fall back to Gradle if
-      # embedded res/ assets changed.
+      # re-sign without invoking Gradle/NDK/CMake/R8. Any failure falls back to Gradle; exit
+      # code 2 is the expected one, for changed res/ assets.
       - name: Try fast APK repack
         if: inputs.force_native_build != true
         working-directory: apps/mobile
         run: |
           if [ -f /var/tmp/android-native-shell/base.apk ]; then
-            set +e
+            code=0
             bun run repack-apk \
               /var/tmp/android-native-shell/base.apk \
               "$GITHUB_WORKSPACE/$ASSET" \
               "$APP_VERSION" \
-              "$RUNTIME"
-            code=$?
-            set -e
+              "$RUNTIME" || code=$?
             if [ "$code" -eq 0 ]; then
               echo "REPACKED=true" >> "$GITHUB_ENV"
-            elif [ "$code" -eq 2 ]; then
-              echo "REPACKED=false" >> "$GITHUB_ENV"
             else
-              exit "$code"
+              [ "$code" -eq 2 ] || echo "::warning::APK repack failed with code $code; building with Gradle."
+              rm -f "$GITHUB_WORKSPACE/$ASSET"
             fi
           fi
       - name: Setup Gradle
@@ -269,10 +273,13 @@ jobs:
         run:
           bun run repack-apk "$GITHUB_WORKSPACE/$ASSET" /var/tmp/check.apk
           "$APP_VERSION" "$RUNTIME" --expect-same
+      # A re-run replaces the APK, so the record of the replaced one must go first.
       - name: Publish the asset
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/publish-asset.sh "$ASSET"
+        run: |
+          gh release delete-asset "$RELEASE_TAG" android-shell-key.txt -y || true
+          .github/scripts/publish-asset.sh "$ASSET"
       - name: Record what the APK was built with
         if: env.REPACKED == 'true' || steps.shortcut.outcome == 'success'
         env:

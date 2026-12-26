@@ -9,7 +9,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "check-types": "bun scripts/generate-route-types.ts && tsc --noEmit && tsc --noEmit -p scripts",
-    "publish-update": "bun scripts/publish-update.ts"
+    "publish-update": "bun scripts/publish-update.ts",
+    "repack-apk": "bun scripts/repack-apk.ts"
   },
   "dependencies": {
     "@expo-google-fonts/pixelify-sans": "^0.4.2",
@@ -62,6 +63,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "babel-preset-expo": "~57.0.17",
+    "esbuild": "catalog:",
     "typescript": "catalog:",
     "update-server": "workspace:*"
   }

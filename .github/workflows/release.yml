@@ -10,6 +10,13 @@ on:
         description: Release tag to build or update
         required: true
         type: string
+      force_native_build:
+        description:
+          Rebuild the Android APK with Gradle instead of repacking a cached
+          native shell
+        required: false
+        default: false
+        type: boolean
 
 # A tag such as v0.13.22 releases the desktop app. A tag such as v0.13.22+mobile
 # also builds and publishes the Android APK. A tag such as v0.13.22+mobile-ota also
@@ -104,6 +111,7 @@ jobs:
     timeout-minutes: 75
     permissions:
       contents: write
+      actions: write
     env:
       ASSET: lunarscribe-android-arm64.apk
     steps:
@@ -115,6 +123,7 @@ jobs:
         run: |
           version=$(jq -r .version apps/mobile/package.json)
           test "$RELEASE_TAG" = "v$version+mobile"
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
       - uses: actions/cache@v4
         with:
           path: ~/.bun/install/cache
@@ -124,7 +133,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/metro-cache
+          key:
+            metro-${{ runner.os }}-${{ hashFiles('bun.lock',
+            'apps/mobile/babel.config.js', 'apps/mobile/metro.config.js',
+            'apps/mobile/postcss.config.mjs', 'apps/mobile/esbuild-minifier.js',
+            'apps/mobile/icon-imports-babel-plugin.js',
+            'apps/mobile/excalidraw-assets-babel-plugin.js',
+            'apps/mobile/inline-fonts-postcss-plugin.js') }}
+          restore-keys: metro-${{ runner.os }}-
       - run: bun install --frozen-lockfile
       # OTA updates match this runtime, so resolve it from the source, as the ota job does.
       - name: Resolve the runtime
@@ -134,35 +153,140 @@ jobs:
           echo "RUNTIME=$runtime" >> "$GITHUB_ENV"
       - run: bunx expo prebuild --platform android --no-install
         working-directory: apps/mobile
-      # Kotlin and R8 outgrow the generated daemon limits on the CI runner.
-      - name: Raise Gradle memory
+      - name: Name the native APK shell
+        run: |
+          key=$(.github/scripts/android-shell-key.sh "$RUNTIME")
+          echo "SHELL_KEY=$key" >> "$GITHUB_ENV"
+      # A forced build means the cached shell is suspect, so later releases must not reuse it.
+      - name: Drop the cached native APK shell
+        if: inputs.force_native_build == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh cache delete "android-native-shell-arm64-$SHELL_KEY" || true
+      # Reuse a prebuilt arm64 APK with the same native runtime and build settings when
+      # there is one (warmed on main by android-cache.yml, or from the last release).
+      - name: Restore cached native APK shell
+        id: shell-cache
+        if: inputs.force_native_build != true
+        uses: actions/cache/restore@v4
+        with:
+          path: /var/tmp/android-native-shell
+          key: android-native-shell-arm64-${{ env.SHELL_KEY }}
+      - name: Download matching APK from a previous release
+        if:
+          inputs.force_native_build != true &&
+          steps.shell-cache.outputs.cache-hit != 'true'
+        working-directory: apps/mobile
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          apk_tag=$(bun run publish-update apk-tag "$RUNTIME" || true)
+          built_with=""
+          if [ -n "$apk_tag" ]; then
+            built_with=$(gh release download "$apk_tag" -p android-shell-key.txt -O - || true)
+          fi
+          # A release built with other settings, or without this record, is no base.
+          if [ "$built_with" = "$SHELL_KEY" ]; then
+            mkdir -p /var/tmp/android-native-shell
+            gh release download "$apk_tag" -p "$ASSET" \
+              -O /var/tmp/android-native-shell/base.apk || rm -f /var/tmp/android-native-shell/base.apk
+          fi
+      # Fast path: re-bundle JS/DOM/manifest/config, update versionName, 16KB-align and
+      # re-sign without invoking Gradle/NDK/CMake/R8. Any failure falls back to Gradle; exit
+      # code 2 is the expected one, for changed res/ assets.
+      - name: Try fast APK repack
+        if: inputs.force_native_build != true
         working-directory: apps/mobile
         run: |
-          printf '\norg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\norg.gradle.workers.max=2\n' >> android/gradle.properties
-      # Build only arm64, which skips the native builds for the other three ABIs.
-      # R8 and resource shrinking remove unused code. Compressed native libraries
-      # take the APK from 43 MB to 28 MB. The JS bundle stays uncompressed, so
-      # Hermes can map it at startup.
+          if [ -f /var/tmp/android-native-shell/base.apk ]; then
+            code=0
+            bun run repack-apk \
+              /var/tmp/android-native-shell/base.apk \
+              "$GITHUB_WORKSPACE/$ASSET" \
+              "$APP_VERSION" \
+              "$RUNTIME" || code=$?
+            if [ "$code" -eq 0 ]; then
+              echo "REPACKED=true" >> "$GITHUB_ENV"
+            else
+              [ "$code" -eq 2 ] || echo "::warning::APK repack failed with code $code; building with Gradle."
+              rm -f "$GITHUB_WORKSPACE/$ASSET"
+            fi
+          fi
+      - name: Setup Gradle
+        if: env.REPACKED != 'true'
+        uses: gradle/actions/setup-gradle@v4
+      - name: Install ccache
+        if: env.REPACKED != 'true'
+        run:
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          ccache
+      - name: Restore ccache
+        if: env.REPACKED != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-android-arm64-${{ env.RUNTIME }}
+          restore-keys: ccache-android-arm64-
+      # Fallback full native build: :app only (skipping library AAR packaging and
+      # third-party release lint) for arm64. R8 and resource shrinking remove unused code.
+      # Compressed native libraries take the APK from 43 MB to ~27 MB. The JS bundle stays
+      # uncompressed, so Hermes can map it at startup.
       - name: Build the APK
+        if: env.REPACKED != 'true'
         working-directory: apps/mobile/android
         env:
           NODE_ENV: production
+          EXPO_UPDATES_FINGERPRINT_OVERRIDE: ${{ env.RUNTIME }}
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
         run: >
-          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+          ./gradlew :app:assembleRelease -x lintVitalRelease
+          -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g
+          -Dfile.encoding=UTF-8" -PreactNativeArchitectures=arm64-v8a
           -Pandroid.enableMinifyInReleaseBuilds=true
           -Pandroid.enableShrinkResourcesInReleaseBuilds=true
           -Pexpo.useLegacyPackaging=true
+      - name: Show ccache stats
+        if: env.REPACKED != 'true'
+        run: ccache -s
+      - name: Move Gradle APK
+        if: env.REPACKED != 'true'
+        run:
+          mv apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          "$ASSET"
       # A build that changed a fingerprint input would make the APK reject OTA updates.
       - name: Check the runtime after the build
         working-directory: apps/mobile
         run: test "$(bun run publish-update runtime)" = "$RUNTIME"
-      - run:
-          mv apps/mobile/android/app/build/outputs/apk/release/app-release.apk
-          "$ASSET"
+      # Only an APK the shortcut can rebuild is recorded as a base for later releases.
+      - name: Check that the shortcut rebuilds this APK
+        id: shortcut
+        if: env.REPACKED != 'true'
+        continue-on-error: true
+        working-directory: apps/mobile
+        run:
+          bun run repack-apk "$GITHUB_WORKSPACE/$ASSET" /var/tmp/check.apk
+          "$APP_VERSION" "$RUNTIME" --expect-same
+      # A re-run replaces the APK, so the record of the replaced one must go first.
       - name: Publish the asset
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/publish-asset.sh "$ASSET"
+        run: |
+          gh release delete-asset "$RELEASE_TAG" android-shell-key.txt -y || true
+          .github/scripts/publish-asset.sh "$ASSET"
+      - name: Record what the APK was built with
+        if: env.REPACKED == 'true' || steps.shortcut.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$SHELL_KEY" > android-shell-key.txt
+          gh release upload "$RELEASE_TAG" android-shell-key.txt --clobber
       - name: Register the runtime with the update server
         working-directory: apps/mobile
         env:
@@ -194,6 +318,17 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/metro-cache
+          key:
+            metro-${{ runner.os }}-${{ hashFiles('bun.lock',
+            'apps/mobile/babel.config.js', 'apps/mobile/metro.config.js',
+            'apps/mobile/postcss.config.mjs', 'apps/mobile/esbuild-minifier.js',
+            'apps/mobile/icon-imports-babel-plugin.js',
+            'apps/mobile/excalidraw-assets-babel-plugin.js',
+            'apps/mobile/inline-fonts-postcss-plugin.js') }}
+          restore-keys: metro-${{ runner.os }}-
       - run: bun install --frozen-lockfile
       - run: bun run check-types --filter=mobile...
       - name: Publish the OTA update

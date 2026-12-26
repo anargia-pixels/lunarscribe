@@ -17,6 +17,11 @@ export default function DrawingDom({
 }: EditorDomProps) {
   useEditorDomPage(theme, palette, isShown);
 
+  // A page that started late has no props until the app sends them again.
+  if (contentKey === undefined) {
+    return null;
+  }
+
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col">
       <DrawingEditor

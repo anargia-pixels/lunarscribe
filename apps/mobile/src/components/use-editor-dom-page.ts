@@ -4,6 +4,8 @@ import {
 } from "@lunarscribe/components/themes/color-themes";
 import { useEffect, useLayoutEffect } from "react";
 
+// In the bundle of every DOM component, so Metro can run it first.
+import "@/components/dom-page-globals";
 import type { Theme } from "@/lib/editor-types";
 
 /**

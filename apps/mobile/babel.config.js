@@ -3,6 +3,9 @@ module.exports = (api) => {
 
   return {
     presets: ["babel-preset-expo"],
-    plugins: ["./excalidraw-assets-babel-plugin.js"],
+    plugins: [
+      "./icon-imports-babel-plugin.js",
+      "./excalidraw-assets-babel-plugin.js",
+    ],
   };
 };

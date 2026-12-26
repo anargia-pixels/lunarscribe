@@ -1,7 +1,8 @@
 /**
- * Stands in for the page start script, which Android can run after the page's own, so a
- * DOM component opened a second time still starts. The native side sends the real props
- * again once the page is ready. Import before anything else in the component.
+ * Stands in for Expo's page start script, which Android can run after the page's own
+ * script. Without these values at that moment, the page decides it is outside a WebView
+ * and can never call the app. The native side sends the real props again once the page
+ * is ready. `metro.config.js` runs this file before every other module of a page.
  */
 declare global {
   interface Window {

@@ -23,6 +23,7 @@ export default function OpenPdfScreen() {
         const fileName = /\.pdf$/iu.test(file.name)
           ? file.name
           : "document.pdf";
+
         const name = await importPdf(file, fileName);
 
         useBufferStore.getState().refreshFiles();

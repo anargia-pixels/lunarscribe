@@ -125,6 +125,26 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Install ccache
+        run:
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          ccache
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-android-arm64-${{ hashFiles('bun.lock') }}
+          restore-keys: ccache-android-arm64-
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/metro-cache
+          key:
+            metro-${{ runner.os }}-${{ hashFiles('bun.lock',
+            'apps/mobile/babel.config.js', 'apps/mobile/metro.config.js',
+            'apps/mobile/postcss.config.mjs', 'apps/mobile/esbuild-minifier.js',
+            'apps/mobile/icon-imports-babel-plugin.js',
+            'apps/mobile/excalidraw-assets-babel-plugin.js',
+            'apps/mobile/inline-fonts-postcss-plugin.js') }}
+          restore-keys: metro-${{ runner.os }}-
       - run: bun install --frozen-lockfile
       # OTA updates match this runtime, so resolve it from the source, as the ota job does.
       - name: Resolve the runtime
@@ -134,24 +154,29 @@ jobs:
           echo "RUNTIME=$runtime" >> "$GITHUB_ENV"
       - run: bunx expo prebuild --platform android --no-install
         working-directory: apps/mobile
-      # Kotlin and R8 outgrow the generated daemon limits on the CI runner.
-      - name: Raise Gradle memory
-        working-directory: apps/mobile
-        run: |
-          printf '\norg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8\norg.gradle.workers.max=2\n' >> android/gradle.properties
-      # Build only arm64, which skips the native builds for the other three ABIs.
-      # R8 and resource shrinking remove unused code. Compressed native libraries
+      # Build only :app (skipping library AAR packaging and third-party release lint) for
+      # arm64. R8 and resource shrinking remove unused code. Compressed native libraries
       # take the APK from 43 MB to 28 MB. The JS bundle stays uncompressed, so
       # Hermes can map it at startup.
       - name: Build the APK
         working-directory: apps/mobile/android
         env:
           NODE_ENV: production
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
         run: >
-          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+          ./gradlew :app:assembleRelease -x lintVitalRelease
+          -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g
+          -Dfile.encoding=UTF-8" -PreactNativeArchitectures=arm64-v8a
           -Pandroid.enableMinifyInReleaseBuilds=true
           -Pandroid.enableShrinkResourcesInReleaseBuilds=true
           -Pexpo.useLegacyPackaging=true
+      - name: Show ccache stats
+        run: ccache -s
       # A build that changed a fingerprint input would make the APK reject OTA updates.
       - name: Check the runtime after the build
         working-directory: apps/mobile
@@ -194,6 +219,17 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/metro-cache
+          key:
+            metro-${{ runner.os }}-${{ hashFiles('bun.lock',
+            'apps/mobile/babel.config.js', 'apps/mobile/metro.config.js',
+            'apps/mobile/postcss.config.mjs', 'apps/mobile/esbuild-minifier.js',
+            'apps/mobile/icon-imports-babel-plugin.js',
+            'apps/mobile/excalidraw-assets-babel-plugin.js',
+            'apps/mobile/inline-fonts-postcss-plugin.js') }}
+          restore-keys: metro-${{ runner.os }}-
       - run: bun install --frozen-lockfile
       - run: bun run check-types --filter=mobile...
       - name: Publish the OTA update

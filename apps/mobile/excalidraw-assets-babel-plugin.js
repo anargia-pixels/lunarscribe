@@ -12,25 +12,31 @@ const EXCALIDRAW_DIST = "/@excalidraw/excalidraw/dist/prod/";
 module.exports = ({ types }) => ({
   name: "excalidraw-assets",
   visitor: {
-    StringLiteral(path, state) {
+    Program(programPath, state) {
       const { filename } = state.file.opts;
-      const { value } = path.node;
 
-      if (
-        !filename?.includes(EXCALIDRAW_DIST) ||
-        !/^\.\/fonts\/(?!Xiaolai)[^"]+\.woff2$/u.test(value)
-      ) {
+      if (!filename?.includes(EXCALIDRAW_DIST)) {
         return;
       }
 
-      const font = readFileSync(resolve(dirname(filename), value));
+      programPath.traverse({
+        StringLiteral(path) {
+          const { value } = path.node;
 
-      path.replaceWith(
-        types.stringLiteral(
-          `data:font/woff2;base64,${font.toString("base64")}`,
-        ),
-      );
-      path.skip();
+          if (!/^\.\/fonts\/(?!Xiaolai)[^"]+\.woff2$/u.test(value)) {
+            return;
+          }
+
+          const font = readFileSync(resolve(dirname(filename), value));
+
+          path.replaceWith(
+            types.stringLiteral(
+              `data:font/woff2;base64,${font.toString("base64")}`,
+            ),
+          );
+          path.skip();
+        },
+      });
     },
   },
 });

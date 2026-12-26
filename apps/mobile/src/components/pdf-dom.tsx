@@ -1,6 +1,5 @@
 "use dom";
 
-import "./dom-page-globals";
 import "./editor-dom-page.css";
 import type { Outline } from "@lunarscribe/components/editor/plugins/heading-outline-plugin";
 import {

@@ -1,11 +1,11 @@
-import { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import {
   COLOR_THEMES,
   findColorTheme,
   type ColorPalette,
 } from "@lunarscribe/components/themes/color-themes";
 import { ListGroup, Select } from "heroui-native";
-import { View } from "react-native";
+import { useRef } from "react";
+import { ScrollView, View } from "react-native";
 import { ScopedVariables } from "uniwind";
 
 import { PressableListItem } from "@/components/pressable-list-item";
@@ -54,6 +54,7 @@ export function ColorThemeSelect({
   colorTheme: string | null;
   onColorThemeChange: (colorTheme: string | null) => void;
 }) {
+  const listRef = useRef<ScrollView>(null);
   const found = findColorTheme(colorTheme);
   const selected = found?.[theme] === undefined ? undefined : found;
 
@@ -91,16 +92,14 @@ export function ColorThemeSelect({
       </Select.Trigger>
       <Select.Portal>
         <Select.Overlay />
-        {/* A fixed height, so the long list scrolls inside the sheet */}
+        {/* The list has its own height limit, so it scrolls inside the sheet */}
         <Select.Content
           presentation="bottom-sheet"
-          snapPoints={["60%"]}
-          enableOverDrag={false}
-          enableDynamicSizing={false}
-          contentContainerClassName="h-full"
+          detents={["auto"]}
+          scrollableRef={listRef}
         >
           <Select.ListLabel>{LABELS[theme]}</Select.ListLabel>
-          <BottomSheetScrollView>
+          <ScrollView ref={listRef} className="max-h-96">
             <Select.Item {...DEFAULT_COLOR_THEME} />
             {builtIn.map((colorTheme) => (
               <Select.Item
@@ -117,7 +116,7 @@ export function ColorThemeSelect({
                 <Select.ItemIndicator />
               </Select.Item>
             ))}
-          </BottomSheetScrollView>
+          </ScrollView>
         </Select.Content>
       </Select.Portal>
     </Select>

@@ -10,6 +10,7 @@ import {
 } from "@lunarscribe/utils/file-kinds";
 import { isImageFileName, rewriteImageEmbeds } from "@lunarscribe/utils/images";
 import { createOperationQueue } from "@lunarscribe/utils/operation-queue";
+import { assertNotPendingDelete } from "@lunarscribe/utils/pending-deletes";
 import {
   folderOf,
   isInFolder,
@@ -312,6 +313,8 @@ export const useBufferStore = create<BufferStore>()((set, get) => ({
   },
 
   openFile: async (name) => {
+    assertNotPendingDelete(name);
+
     const open = findBuffer((buffer) => buffer.fileName === name);
 
     if (open) {

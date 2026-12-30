@@ -3,11 +3,17 @@ import { isPdfFileName, isViewedFileName } from "@lunarscribe/utils/file-kinds";
 import type { FileSearchMatch } from "@lunarscribe/utils/file-search";
 import { isImageFileName } from "@lunarscribe/utils/images";
 import {
+  assertNotPendingDelete,
+  isPendingDelete,
+  onPendingDeletesChanged,
+  pendingDeletes,
+  withoutPendingDeletes,
+} from "@lunarscribe/utils/pending-deletes";
+import {
   allFolders,
   baseNameOf,
   buildSavedTree,
   folderOf,
-  isInFolder,
 } from "@lunarscribe/utils/saved-paths";
 import type { SavedTreeNode } from "@lunarscribe/utils/saved-paths";
 import { getDocumentAsync } from "expo-document-picker";
@@ -22,13 +28,11 @@ import {
   useThemeColor,
 } from "heroui-native";
 import { Plus, Settings } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ScrollView, View } from "react-native";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
 
 import { DarkmodeToggle } from "@/components/darkmode-toggle";
-import { DeleteFileDialog } from "@/components/delete-file-dialog";
-import { DeleteFolderDialog } from "@/components/delete-folder-dialog";
 import { FileErrorAlert } from "@/components/file-error-alert";
 import { FileListItem } from "@/components/file-list-item";
 import { FolderListItem } from "@/components/folder-list-item";
@@ -38,15 +42,16 @@ import { PressableButton } from "@/components/pressable-button";
 import { RenameFileDialog } from "@/components/rename-file-dialog";
 import { SyncAlert } from "@/components/sync-alert";
 import { UpdateReadyAlert } from "@/components/update-ready-alert";
+import { useDeleteWithUndo } from "@/components/use-delete-with-undo";
 import { importPdf, searchFiles } from "@/lib/documents-folder";
 import { rowEntering, rowLayout } from "@/lib/motion";
 import { useActiveBuffer, useBufferStore } from "@/stores/buffer-store";
 import { useSyncStore } from "@/stores/sync-store";
 
 type FileDialogState =
-  | { kind: "rename" | "delete" | "move"; name: string }
+  | { kind: "rename" | "move"; name: string }
   | { kind: "new-folder"; parent: string }
-  | { kind: "rename-folder" | "delete-folder"; path: string };
+  | { kind: "rename-folder"; path: string };
 
 /** A visible row: a file or folder of the tree, `depth` folders deep, or a search match. */
 type Row = {
@@ -108,7 +113,17 @@ export default function FilesScreen() {
 
   const foreground = useThemeColor("foreground");
 
-  const entries = useBufferStore((state) => state.entries);
+  const savedEntries = useBufferStore((state) => state.entries);
+
+  const deleting = useSyncExternalStore(
+    onPendingDeletesChanged,
+    pendingDeletes,
+    pendingDeletes,
+  );
+
+  const deleteWithUndo = useDeleteWithUndo();
+
+  const entries = withoutPendingDeletes(savedEntries, deleting);
   const refreshFiles = useBufferStore((state) => state.refreshFiles);
   const openFile = useBufferStore((state) => state.openFile);
   const createBuffer = useBufferStore((state) => state.createBuffer);
@@ -185,6 +200,7 @@ export default function FilesScreen() {
       const name = await importPdf(copy, asset.name);
 
       copy.delete();
+      assertNotPendingDelete(name);
 
       refreshFiles();
       openInEditor(name);
@@ -201,11 +217,17 @@ export default function FilesScreen() {
 
   // Search results are flat; each names its folder unless a matching line says more.
   const rows: Row[] = isSearching
-    ? matches.map((match) => ({
-        node: { kind: "file", path: match.name, name: baseNameOf(match.name) },
-        depth: 0,
-        description: match.lineContent ?? (folderOf(match.name) || undefined),
-      }))
+    ? matches
+        .filter((match) => !isPendingDelete(match.name, deleting))
+        .map((match) => ({
+          node: {
+            kind: "file",
+            path: match.name,
+            name: baseNameOf(match.name),
+          },
+          depth: 0,
+          description: match.lineContent ?? (folderOf(match.name) || undefined),
+        }))
     : visibleRows(tree, openFolders);
 
   const renderRow = ({ node, description }: Row) =>
@@ -219,7 +241,13 @@ export default function FilesScreen() {
         onNewDrawing={() => createInEditor("drawing", node.path)}
         onNewFolder={() => setDialog({ kind: "new-folder", parent: node.path })}
         onRename={() => setDialog({ kind: "rename-folder", path: node.path })}
-        onDelete={() => setDialog({ kind: "delete-folder", path: node.path })}
+        onDelete={() =>
+          deleteWithUndo(
+            node.path,
+            () => deleteFolder(node.path),
+            (message) => reportFileError(node.path, message),
+          )
+        }
       />
     ) : (
       <FileListItem
@@ -233,7 +261,13 @@ export default function FilesScreen() {
             ? undefined
             : () => setDialog({ kind: "move", name: node.path })
         }
-        onDelete={() => setDialog({ kind: "delete", name: node.path })}
+        onDelete={() =>
+          deleteWithUndo(
+            node.path,
+            () => deleteFile(node.path),
+            (message) => reportFileError(node.path, message),
+          )
+        }
         onForceSync={
           isSyncConnected && !isViewedFileName(node.path)
             ? () =>
@@ -352,14 +386,6 @@ export default function FilesScreen() {
           onRename={(title) => renameFile(dialog.name, title)}
         />
       )}
-      {dialog?.kind === "delete" && (
-        <DeleteFileDialog
-          key={dialog.name}
-          name={dialog.name}
-          onClose={() => setDialog(null)}
-          onDelete={() => deleteFile(dialog.name)}
-        />
-      )}
       {dialog?.kind === "move" && (
         <MoveFileDialog
           key={dialog.name}
@@ -404,17 +430,6 @@ export default function FilesScreen() {
           initialName={baseNameOf(dialog.path)}
           onClose={() => setDialog(null)}
           onConfirm={(name) => renameFolder(dialog.path, name)}
-        />
-      )}
-      {dialog?.kind === "delete-folder" && (
-        <DeleteFolderDialog
-          key={dialog.path}
-          name={baseNameOf(dialog.path)}
-          fileCount={
-            entries.files.filter((name) => isInFolder(name, dialog.path)).length
-          }
-          onClose={() => setDialog(null)}
-          onDelete={() => deleteFolder(dialog.path)}
         />
       )}
     </View>

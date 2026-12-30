@@ -10,6 +10,7 @@ import {
 } from "@lunarscribe/utils/file-kinds";
 import { isImageFileName, rewriteImageEmbeds } from "@lunarscribe/utils/images";
 import { createOperationQueue } from "@lunarscribe/utils/operation-queue";
+import { assertNotPendingDelete } from "@lunarscribe/utils/pending-deletes";
 import {
   folderOf,
   isInFolder,
@@ -88,6 +89,11 @@ export type BufferStore = {
     fileNames: string[],
     folder?: string,
   ) => void;
+  /**
+   * Switches away from a file or folder that is about to be deleted, keeping its
+   * buffer. Returns how to show it again after Undo.
+   */
+  leaveDeleted: (path: string) => () => void;
   deleteFile: (name: string) => Promise<void>;
   /** Moves a saved file into `folder`, after writing pending edits. */
   moveFile: (name: string, folder: string) => Promise<void>;
@@ -497,6 +503,7 @@ export const useBufferStore = create<BufferStore>()(
       openFile: (name) =>
         queueOperation(fileKey({ kind: "saved", name }), async () => {
           await bufferRestored;
+          assertNotPendingDelete(name);
 
           if (isImageFileName(name)) {
             set({ viewedImage: name });
@@ -592,6 +599,60 @@ export const useBufferStore = create<BufferStore>()(
           activeId: buffer.id,
           viewedImage: null,
         }));
+      },
+
+      leaveDeleted: (path) => {
+        const { buffers, activeId, viewedImage } = get();
+
+        // A new buffer meant for the folder must not autosave into it meanwhile.
+        const kept = buffers.map((buffer) =>
+          buffer.fileName === null && isInFolder(buffer.folder, path)
+            ? { ...buffer, folder: "" }
+            : buffer,
+        );
+
+        const active = kept.find((buffer) => buffer.id === activeId);
+
+        const isActive =
+          active !== undefined &&
+          active.fileName !== null &&
+          isInFolder(active.fileName, path);
+
+        const isViewed = viewedImage !== null && isInFolder(viewedImage, path);
+
+        let shownId = activeId;
+        let shownBuffers = kept;
+
+        if (isActive) {
+          const fallback = selectFallbackBuffer(
+            kept.filter((buffer) => buffer !== active),
+            activeId,
+          );
+
+          shownId = fallback.activeId;
+          shownBuffers = [...fallback.buffers, active];
+        }
+
+        set({
+          buffers: shownBuffers,
+          activeId: shownId,
+          viewedImage: isViewed ? null : viewedImage,
+        });
+
+        return () => {
+          const current = get();
+
+          // Stay put when the user has opened something else since.
+          if (
+            (!isActive && !isViewed) ||
+            current.activeId !== shownId ||
+            current.viewedImage !== null
+          ) {
+            return;
+          }
+
+          set({ activeId, viewedImage: isViewed ? viewedImage : null });
+        };
       },
 
       // Delete discards pending edits only after deletion; Remove flushes them before closing.

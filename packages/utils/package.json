@@ -13,6 +13,7 @@
     "./images": "./src/images.ts",
     "./map-concurrent": "./src/map-concurrent.ts",
     "./operation-queue": "./src/operation-queue.ts",
+    "./pending-deletes": "./src/pending-deletes.ts",
     "./redact-email": "./src/redact-email.ts",
     "./relative-time": "./src/relative-time.ts",
     "./saved-paths": "./src/saved-paths.ts",

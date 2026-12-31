@@ -85,11 +85,13 @@ function SectionButton({
     <SidebarMenuItem>
       <SidebarMenuButton
         isActive={isActive}
+        className="max-sm:justify-center"
+        title={link.label}
         aria-current={isActive ? "page" : undefined}
         onClick={() => onSectionChange(link.section)}
       >
         <HugeiconsIcon icon={link.icon} strokeWidth={2} />
-        <span>{link.label}</span>
+        <span className="max-sm:sr-only">{link.label}</span>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
@@ -112,11 +114,13 @@ export function SettingsSidebar({
   hasAbout: boolean;
 }) {
   return (
-    <Sidebar collapsible="none">
+    <Sidebar collapsible="none" className="max-md:w-44 max-sm:w-12">
       <SidebarContent>
         {GROUPS.map((group) => (
           <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroupLabel className="max-sm:sr-only">
+              {group.label}
+            </SidebarGroupLabel>
             <SidebarMenu>
               {group.links
                 .filter((link) => hasKeybinds || link.section !== "keybinds")

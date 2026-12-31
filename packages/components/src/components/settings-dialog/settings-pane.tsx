@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 export function SettingsPane({ children }: { children: ReactNode }) {
   return (
     <div className="h-full overflow-auto select-none">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 pt-2 pb-10">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 pt-2 pb-10 sm:px-6">
         {children}
       </div>
     </div>
@@ -32,8 +32,8 @@ export function SettingsGroup({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <header className="flex items-end justify-between gap-6 px-1">
-        <div className="flex min-w-0 flex-col gap-1">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-1 basis-32 flex-col gap-1">
           <h3 className="text-base font-medium text-balance">{title}</h3>
           {description && (
             <p className="text-muted-foreground text-sm text-pretty">
@@ -66,8 +66,8 @@ export function SettingsRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-6 px-4 py-3">
-      <div className="flex min-w-0 flex-col gap-0.5">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+      <div className="flex min-w-0 flex-1 basis-32 flex-col gap-0.5">
         {htmlFor ? (
           <Label htmlFor={htmlFor}>{title}</Label>
         ) : (
@@ -80,7 +80,9 @@ export function SettingsRow({
         )}
       </div>
       {children && (
-        <div className="flex shrink-0 items-center gap-2">{children}</div>
+        <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center justify-end gap-2">
+          {children}
+        </div>
       )}
     </div>
   );

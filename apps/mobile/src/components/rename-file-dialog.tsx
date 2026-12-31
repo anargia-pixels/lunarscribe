@@ -42,7 +42,7 @@ export function RenameFileDialog({
             <Dialog.Title>Rename file</Dialog.Title>
             <Dialog.Description>{name}</Dialog.Description>
             <TextField isInvalid={error !== null} className="my-4">
-              <Label>Title</Label>
+              <Label>Name</Label>
               <Input
                 value={title}
                 onChangeText={(text) => {

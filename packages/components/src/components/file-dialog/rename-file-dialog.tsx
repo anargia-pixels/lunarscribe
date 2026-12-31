@@ -51,6 +51,7 @@ export function RenameFileDialog({
       }}
       title="Rename file"
       description={`Choose a new name for “${name}”. The extension stays the same.`}
+      hideDescription
       confirmLabel="Rename"
       pending={isPending}
       error={error}

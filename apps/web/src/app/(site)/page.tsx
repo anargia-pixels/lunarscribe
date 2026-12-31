@@ -161,7 +161,7 @@ function LandingPage() {
               with tables, math, links and Excalidraw drawings, and sync with
               Google Drive, Dropbox or GitHub.
             </p>
-            <div className="flex flex-wrap justify-center gap-3">
+            <div className="flex flex-wrap justify-center gap-3 max-sm:w-full max-sm:flex-col">
               <Button
                 size="lg"
                 nativeButton={false}

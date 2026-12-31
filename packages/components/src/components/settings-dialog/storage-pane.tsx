@@ -1,6 +1,6 @@
 import { Delete02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ConfirmationDialog } from "@lunarscribe/components/confirmation-dialog/confirmation-dialog";
+import { InlineConfirm } from "@lunarscribe/components/inline-confirm/inline-confirm";
 import { Button } from "@lunarscribe/components/ui/button";
 import { useState } from "react";
 
@@ -35,7 +35,7 @@ function formatBytes(bytes: number) {
   return `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-/** What a confirmation clears: one store, or every store. */
+/** What a confirmation step clears: one store, or every store. */
 type ClearTarget = { kind: "store"; store: PersistedStore } | { kind: "all" };
 
 /**
@@ -67,80 +67,80 @@ export function StoragePane({
     reload();
   }
 
-  const confirmation =
-    target?.kind === "store"
-      ? {
-          title: `Clear ${target.store.label.toLowerCase()}?`,
-          description: `${target.store.label}: ${target.store.description} Lunarscribe forgets this and reloads, so untitled buffers that were never saved are lost. ${keptNote}`,
-          confirmLabel: "Clear and reload",
-        }
-      : {
-          title: "Clear all app storage?",
-          description: `Lunarscribe forgets everything listed here and reloads with default settings. Untitled buffers that were never saved are lost. ${keptNote}`,
-          confirmLabel: "Clear all and reload",
-        };
+  const lossNote =
+    "Lunarscribe reloads, so untitled buffers that were never saved are lost.";
 
   return (
     <SettingsPane>
       <SettingsGroup
-        title="App state"
+        title="Saved settings"
         description={
           <>
-            Settings and app state Lunarscribe remembers between launches, using{" "}
+            Lunarscribe keeps these between launches, using{" "}
             <span className="tabular-nums">{formatBytes(total)}</span> in total.{" "}
             {keptNote}
           </>
         }
       >
-        {stores.map((store, index) => (
-          <SettingsRow
-            key={store.label}
-            title={store.label}
-            description={store.description}
-          >
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {formatBytes(sizes[index] ?? 0)}
-            </span>
-            <Button
-              variant="outline"
-              aria-label={`Clear ${store.label}`}
-              onClick={() => setTarget({ kind: "store", store })}
+        {stores.map((store, index) => {
+          const isAsking = target?.kind === "store" && target.store === store;
+
+          return (
+            <SettingsRow
+              key={store.label}
+              title={store.label}
+              description={isAsking ? lossNote : store.description}
             >
-              Clear
-            </Button>
-          </SettingsRow>
-        ))}
+              {isAsking ? (
+                <InlineConfirm
+                  confirmLabel="Clear and reload"
+                  onCancel={() => setTarget(null)}
+                  onConfirm={() => clear(target)}
+                />
+              ) : (
+                <>
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    {formatBytes(sizes[index] ?? 0)}
+                  </span>
+                  <Button
+                    variant="outline"
+                    aria-label={`Clear ${store.label}`}
+                    onClick={() => setTarget({ kind: "store", store })}
+                  >
+                    Clear
+                  </Button>
+                </>
+              )}
+            </SettingsRow>
+          );
+        })}
       </SettingsGroup>
       <SettingsGroup title="Reset">
         <SettingsRow
           title="Clear all app storage"
-          description="Forget everything above at once and start over with default settings."
+          description={
+            target?.kind === "all"
+              ? lossNote
+              : "Forget everything above at once and start over with default settings."
+          }
         >
-          <Button
-            variant="destructive"
-            onClick={() => setTarget({ kind: "all" })}
-          >
-            <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
-            Clear all
-          </Button>
+          {target?.kind === "all" ? (
+            <InlineConfirm
+              confirmLabel="Clear all and reload"
+              onCancel={() => setTarget(null)}
+              onConfirm={() => clear(target)}
+            />
+          ) : (
+            <Button
+              variant="destructive"
+              onClick={() => setTarget({ kind: "all" })}
+            >
+              <HugeiconsIcon icon={Delete02Icon} strokeWidth={2} />
+              Clear all
+            </Button>
+          )}
         </SettingsRow>
       </SettingsGroup>
-      <ConfirmationDialog
-        open={target !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setTarget(null);
-          }
-        }}
-        title={confirmation.title}
-        description={confirmation.description}
-        confirmLabel={confirmation.confirmLabel}
-        onConfirm={() => {
-          if (target !== null) {
-            clear(target);
-          }
-        }}
-      />
     </SettingsPane>
   );
 }

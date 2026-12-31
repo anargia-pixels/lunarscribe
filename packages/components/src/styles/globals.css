@@ -57,6 +57,7 @@
   --sidebar-border: #dbd0ba;
   --sidebar-ring: #a67c52;
   --shadow-color: 28 13% 20%;
+  --dialog-shadow-color: var(--shadow-color);
   --shadow-opacity: 0.12;
   --shadow-opacity-strong: 0.3;
   /* Hover pill behind tabs. */
@@ -114,6 +115,7 @@
   --sidebar-border: #45475a;
   --sidebar-ring: #cba6f7;
   --shadow-color: 240 23% 9%;
+  --dialog-shadow-color: 0 0% 0%;
   --shadow-opacity: 0.4;
   --shadow-opacity-strong: 0.8;
   --hover: rgb(255 255 255 / 0.06);
@@ -202,6 +204,12 @@
     2px 8px 10px -1px hsl(var(--shadow-color) / var(--shadow-opacity));
   --shadow-2xl: 2px 3px 5px 0px
     hsl(var(--shadow-color) / var(--shadow-opacity-strong));
+  /* Wide, soft lift that separates a dialog from the page behind it. */
+  --shadow-dialog:
+    0 24px 56px -12px
+      hsl(var(--dialog-shadow-color) / var(--shadow-opacity-strong)),
+    0 8px 20px -6px
+      hsl(var(--dialog-shadow-color) / var(--shadow-opacity-strong));
 
   --tracking-normal: 0em;
   --spacing: 0.25rem;
@@ -577,16 +585,20 @@ html [data-slot="sidebar-wrapper"][data-nested-sidebar]::after {
 @layer base {
   * {
     @apply border-border outline-ring/50;
-
-    /* Scrollbars: a thin transparent track with a thumb in the muted foreground,
-       on every scrollable surface. Firefox reads these two properties. */
-    scrollbar-color: var(--muted-foreground) transparent;
-    scrollbar-width: thin;
   }
 
-  /* Chromium and Safari ignore the properties above once these pseudo-elements
-     exist, so both engines get the same thumb. The transparent border keeps the
-     track clear and the rounded thumb floating in it. */
+  /* Scrollbars: a thin transparent track with a thumb in the muted foreground,
+     on every scrollable surface. Firefox reads these two properties. Chromium drops
+     the pseudo-elements below once they are set, so only other engines get them. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-color: var(--muted-foreground) transparent;
+      scrollbar-width: thin;
+    }
+  }
+
+  /* Chromium and Safari. The transparent border keeps the track clear and the
+     rounded thumb floating in it. */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;

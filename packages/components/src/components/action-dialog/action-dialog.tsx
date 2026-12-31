@@ -17,6 +17,7 @@ export function ActionDialog({
   onOpenChange,
   title,
   description,
+  hideDescription = false,
   confirmLabel,
   onConfirm,
   pending = false,
@@ -29,6 +30,8 @@ export function ActionDialog({
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
+  /** Leaves the description to screen readers, when the title and fields say it all. */
+  hideDescription?: boolean;
   confirmLabel: string;
   onConfirm: () => void;
   pending?: boolean;
@@ -59,7 +62,11 @@ export function ActionDialog({
         >
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
+            <DialogDescription
+              className={hideDescription ? "sr-only" : undefined}
+            >
+              {description}
+            </DialogDescription>
           </DialogHeader>
           {children}
           {error && (

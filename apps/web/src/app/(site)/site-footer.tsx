@@ -16,9 +16,10 @@ export function SiteFooter() {
         >
           Lunarscribe
         </Link>
-        <nav className="flex flex-wrap items-center gap-1">
+        <nav className="flex flex-wrap items-center gap-x-4">
           <Button
             variant="link"
+            className="px-0"
             nativeButton={false}
             render={<Link to="/privacy" />}
           >
@@ -26,6 +27,7 @@ export function SiteFooter() {
           </Button>
           <Button
             variant="link"
+            className="px-0"
             nativeButton={false}
             render={<Link to="/terms" />}
           >
@@ -33,6 +35,7 @@ export function SiteFooter() {
           </Button>
           <Button
             variant="link"
+            className="px-0"
             nativeButton={false}
             render={<Link to={EXTERNAL_LINKS.repository} />}
           >

@@ -22,6 +22,7 @@ export function HighlightColorPicker({
     <ToggleGroup
       aria-label="Highlighter color"
       spacing={1}
+      className="max-w-full flex-wrap justify-end"
       value={[value]}
       onValueChange={(next) => {
         const selected = HIGHLIGHT_COLORS.find((color) => color.id === next[0]);

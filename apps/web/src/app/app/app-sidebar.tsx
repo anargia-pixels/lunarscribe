@@ -1,8 +1,7 @@
-import { DeleteFileDialog } from "@lunarscribe/components/file-dialog/delete-file-dialog";
-import { DeleteFolderDialog } from "@lunarscribe/components/file-dialog/delete-folder-dialog";
 import { FolderNameDialog } from "@lunarscribe/components/file-dialog/folder-name-dialog";
 import { RenameFileDialog } from "@lunarscribe/components/file-dialog/rename-file-dialog";
 import { useSearchShortcut } from "@lunarscribe/components/hooks/use-search-shortcut";
+import { deleteWithUndo } from "@lunarscribe/components/lib/delete-with-undo";
 import { runFileAction } from "@lunarscribe/components/lib/file-feedback";
 import { FileSearchDialog } from "@lunarscribe/components/search/file-search-dialog";
 import { SettingsDialog } from "@lunarscribe/components/settings-dialog/settings-dialog";
@@ -27,16 +26,21 @@ import {
 import { toast } from "@lunarscribe/components/ui/toast";
 import { isTextFile, stemOf } from "@lunarscribe/utils/file-kinds";
 import { imageMimeType, isImageFileName } from "@lunarscribe/utils/images";
+import {
+  isPendingDelete,
+  onPendingDeletesChanged,
+  pendingDeletes,
+  withoutPendingDeletes,
+} from "@lunarscribe/utils/pending-deletes";
 import { formatTimeAgo } from "@lunarscribe/utils/relative-time";
 import {
   allFolders,
   baseNameOf,
   buildSavedTree,
   folderOf,
-  isInFolder,
 } from "@lunarscribe/utils/saved-paths";
 import type { SavedEntries } from "@lunarscribe/utils/saved-paths";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { downloadBlob } from "@/lib/download";
 import type { FileTarget } from "@/lib/editor-files";
@@ -65,10 +69,8 @@ import { useTheme } from "./theme-provider";
 
 type FileDialogState =
   | { kind: "rename"; target: FileTarget }
-  | { kind: "delete"; target: Extract<FileTarget, { kind: "saved" }> }
   | { kind: "new-folder"; parent: string }
-  | { kind: "rename-folder"; path: string }
-  | { kind: "delete-folder"; path: string };
+  | { kind: "rename-folder"; path: string };
 
 /** The sidebar: saved buffers, nested in their folders, followed by tracked external files. */
 export function AppSidebar() {
@@ -97,6 +99,7 @@ export function AppSidebar() {
   const moveFile = useBufferStore((state) => state.moveFile);
   const renameFolder = useBufferStore((state) => state.renameFolder);
   const deleteFolder = useBufferStore((state) => state.deleteFolder);
+  const leaveDeleted = useBufferStore((state) => state.leaveDeleted);
   const forceSyncFile = useBufferStore((state) => state.forceSyncFile);
   const forcePullFile = useBufferStore((state) => state.forcePullFile);
 
@@ -123,8 +126,17 @@ export function AppSidebar() {
 
   const { files } = entries;
 
+  const deleting = useSyncExternalStore(
+    onPendingDeletesChanged,
+    pendingDeletes,
+    pendingDeletes,
+  );
+
+  // What the sidebar shows; files waiting to be deleted still hold their names.
+  const shownEntries = withoutPendingDeletes(entries, deleting);
+
   // Alphabetical, so files stay put as they are opened.
-  const savedTree = buildSavedTree(entries, (first, second) =>
+  const savedTree = buildSavedTree(shownEntries, (first, second) =>
     first.localeCompare(second),
   );
 
@@ -138,7 +150,7 @@ export function AppSidebar() {
 
   const folderTargets: FileMoveTarget[] = [
     { folder: "", label: "Lunarscribe" },
-    ...allFolders(entries).map((folder) => ({ folder, label: folder })),
+    ...allFolders(shownEntries).map((folder) => ({ folder, label: folder })),
   ];
 
   // Keeps the time since each file was accessed current.
@@ -229,9 +241,21 @@ export function AppSidebar() {
     );
   }
 
+  /** Removes the file or folder at `path`, then lists again so it never flashes back. */
+  async function commitDelete(remove: () => Promise<void>) {
+    await remove();
+    setEntries(await listFiles());
+  }
+
   function deleteTarget(target: FileTarget) {
     if (target.kind === "saved") {
-      setDialog({ kind: "delete", target });
+      const { name } = target;
+
+      deleteWithUndo({
+        path: name,
+        onUndo: leaveDeleted(name),
+        remove: () => commitDelete(() => deleteFile(name)),
+      });
 
       return;
     }
@@ -241,6 +265,14 @@ export function AppSidebar() {
       "External file was not removed",
       "Changes could not be saved.",
     );
+  }
+
+  function deleteSavedFolder(path: string) {
+    deleteWithUndo({
+      path,
+      onUndo: leaveDeleted(path),
+      remove: () => commitDelete(() => deleteFolder(path)),
+    });
   }
 
   async function exportTarget(target: FileTarget, format: "PDF" | "DOCX") {
@@ -461,8 +493,7 @@ export function AppSidebar() {
                       setDialog({ kind: "new-folder", parent }),
                     onRename: (path) =>
                       setDialog({ kind: "rename-folder", path }),
-                    onDelete: (path) =>
-                      setDialog({ kind: "delete-folder", path }),
+                    onDelete: deleteSavedFolder,
                   }}
                   renderFile={(file) =>
                     renderFileItem({ kind: "saved", name: file.path })
@@ -504,7 +535,7 @@ export function AppSidebar() {
                 ? `Create a folder inside “${baseNameOf(dialog.parent)}”.`
                 : "Create a folder for saved files."
             }
-            confirmLabel="Create"
+            confirmLabel="Create folder"
             onClose={() => setDialog(null)}
             onConfirm={(name) => createFolder(dialog.parent, name)}
           />
@@ -520,25 +551,6 @@ export function AppSidebar() {
             onConfirm={(name) => renameFolderTo(dialog.path, name)}
           />
         )}
-        {dialog?.kind === "delete-folder" && (
-          <DeleteFolderDialog
-            key={dialog.path}
-            name={baseNameOf(dialog.path)}
-            fileCount={
-              files.filter((name) => isInFolder(name, dialog.path)).length
-            }
-            onClose={() => setDialog(null)}
-            onDelete={() => deleteFolder(dialog.path)}
-          />
-        )}
-        {dialog?.kind === "delete" && (
-          <DeleteFileDialog
-            key={fileKey(dialog.target)}
-            name={dialog.target.name}
-            onClose={() => setDialog(null)}
-            onDelete={() => deleteFile(dialog.target.name)}
-          />
-        )}
         <SidebarResizeRail
           width={sidebarWidth}
           onWidthChange={setSidebarWidth}
@@ -547,7 +559,11 @@ export function AppSidebar() {
       <FileSearchDialog
         open={isSearchOpen}
         onOpenChange={setIsSearchOpen}
-        searchFiles={searchFiles}
+        searchFiles={async (query, isContentSearch) =>
+          (await searchFiles(query, isContentSearch)).filter(
+            (match) => !isPendingDelete(match.name),
+          )
+        }
         onFilesChanged={onFilesChanged}
         onOpenFile={openFile}
         lastOpenedAt={(name) => accessedAt[fileKey({ kind: "saved", name })]}
@@ -558,7 +574,6 @@ export function AppSidebar() {
         }))}
         onOpenExternalFile={openExternalFile}
         scopeDescription="Find up to 10 saved files in this browser and external files by name. Toggle Content to search inside saved files."
-        scopeLabel="Up to 10 saved and external files"
       />
     </>
   );

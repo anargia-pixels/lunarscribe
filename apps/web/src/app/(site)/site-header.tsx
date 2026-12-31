@@ -22,7 +22,11 @@ export function SiteHeader() {
         >
           GitHub
         </Button>
-        <Button nativeButton={false} render={<Link to="/app" />}>
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link to="/app" />}
+        >
           Open web app
         </Button>
       </nav>

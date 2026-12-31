@@ -6,7 +6,7 @@ import {
 } from "@lunarscribe/components/settings-dialog/color-theme-select";
 import { EditorSpacingSelect } from "@lunarscribe/components/settings-dialog/editor-spacing-select";
 import { HighlightColorPicker } from "@lunarscribe/components/settings-dialog/highlight-color-picker";
-import { ImportColorThemeDialog } from "@lunarscribe/components/settings-dialog/import-color-theme-dialog";
+import { ImportColorThemePanel } from "@lunarscribe/components/settings-dialog/import-color-theme-panel";
 import { ImportedColorThemeList } from "@lunarscribe/components/settings-dialog/imported-color-theme-list";
 import {
   SettingsBlock,
@@ -92,7 +92,6 @@ function ColorThemeSettings() {
   return (
     <SettingsGroup
       title="Color theme"
-      description="Light and dark each keep their own color theme."
       action={
         <Button
           variant="ghost"
@@ -100,7 +99,7 @@ function ColorThemeSettings() {
           onClick={resetColorThemes}
         >
           <HugeiconsIcon icon={RotateLeft01Icon} strokeWidth={2} />
-          Reset
+          Reset to defaults
         </Button>
       }
     >
@@ -124,11 +123,23 @@ function ColorThemeSettings() {
         title="Imported color themes"
         description="Add T3 skins and VS Code themes from their galleries or from a file."
       >
-        <Button variant="outline" onClick={() => setIsImportOpen(true)}>
-          <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
-          Import
+        <Button
+          variant="outline"
+          aria-expanded={isImportOpen}
+          onClick={() => setIsImportOpen(!isImportOpen)}
+        >
+          {!isImportOpen && <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />}
+          {isImportOpen ? "Close import" : "Import"}
         </Button>
       </SettingsRow>
+      {isImportOpen && (
+        <SettingsBlock>
+          <ImportColorThemePanel
+            importedIds={new Set(importedColorThemes.map(({ id }) => id))}
+            onImport={handleImport}
+          />
+        </SettingsBlock>
+      )}
       {importedColorThemes.length > 0 && (
         <SettingsBlock>
           <ImportedColorThemeList
@@ -137,12 +148,6 @@ function ColorThemeSettings() {
           />
         </SettingsBlock>
       )}
-      <ImportColorThemeDialog
-        open={isImportOpen}
-        onOpenChange={setIsImportOpen}
-        importedIds={new Set(importedColorThemes.map(({ id }) => id))}
-        onImport={handleImport}
-      />
     </SettingsGroup>
   );
 }

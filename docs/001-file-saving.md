@@ -214,16 +214,19 @@ adds it to that list again.
 
 ## Delete a file in Notes or Drawings
 
-Delete requires confirmation and removes the file from disk. For an open buffer, it waits
-for earlier writes and uses the buffer's latest `fileName`. This accounts for a save that
-changed the name before Delete could run.
+Delete has no confirmation. It hides the item and shows an Undo toast for 10 seconds. The
+file is removed from disk when the toast times out or is dismissed. Quitting before then
+keeps the file. For an open buffer, the removal waits for earlier writes and uses the
+buffer's latest `fileName`. This accounts for a save that changed the name before Delete
+could run.
 
 After deletion succeeds, the store cancels the timer and removes the buffer. Later queued
 saves find no buffer and do no work. Deleting the active buffer selects an untouched
 welcome buffer or creates one. Deleting another buffer keeps the active selection.
 
-A failed delete leaves the buffer open and reports the error in the confirmation dialog.
-External entries have Remove instead of Delete.
+A failed delete shows the item again and reports the error in a toast. On desktop, that
+toast offers **Delete permanently** when the move to the trash fails. External entries
+have Remove instead of Delete.
 
 ## Persistence and failure behavior
 
@@ -233,8 +236,9 @@ Lunarscribe reads the last selected file from disk. Store changes after rename, 
 Delete update that saved selection.
 
 Automatic save failures, manual save results, saved-file open failures, failed Remove, and
-clipboard results use toasts with operation-specific titles. A failed Rename or Delete
-stays in its action dialog so the user can retry. Copy path reports success in a toast.
+clipboard results use toasts with operation-specific titles. A failed Delete uses one too.
+A failed Rename stays in its action dialog so the user can retry. Copy path reports
+success in a toast.
 
 `fileError` contains only failed external opens, including a launch restore failure. The
 page alert includes each path and remains visible until the user selects Dismiss or opens

@@ -96,9 +96,10 @@ file storage, Excalidraw drawings, and PDF and DOCX export.
   actions are Rename, Copy path, Reveal in file manager, Delete for saved files, and
   Remove for external entries. **Force changes to remote** replaces a saved file's remote
   copy with the local copy, and **Force changes from remote** replaces the local copy with
-  the remote one. Delete requires confirmation and moves the file to the system trash. If
-  the trash is not available, the dialog offers a permanent delete. Arrow keys, Home, and
-  End move through the list; Right and Left open and close folders.
+  the remote one. Delete hides the file at once and offers Undo for 10 seconds, then moves
+  it to the system trash. If the trash is not available, the message offers a permanent
+  delete. Arrow keys, Home, and End move through the list; Right and Left open and close
+  folders.
 - **Section links:** Ctrl+click (⌘+click on macOS) a `#heading` link to jump to that
   heading. Back, from a mouse button or touchpad swipe, returns to where you were reading.
 - **Search:** Find shows matching text in the active buffer. It has controls for case
@@ -265,8 +266,8 @@ For a new empty buffer, the save shortcut creates an empty file. An automatic sa
 the file after you add writing or drawing data.
 
 External text files stay at their original paths. Remove saves pending edits and removes
-the external entry from the sidebar. The file stays on disk. After confirmation, Delete
-removes a saved file from the Lunarscribe documents folder.
+the external entry from the sidebar. The file stays on disk. Delete removes a saved file
+from the Lunarscribe documents folder once the 10 second Undo time ends.
 
 Refer to [File saving, renaming, and removal](docs/001-file-saving.md) for save behavior
 and file operation details.

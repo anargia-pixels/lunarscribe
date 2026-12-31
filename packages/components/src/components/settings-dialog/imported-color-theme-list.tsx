@@ -33,7 +33,7 @@ function details(theme: ImportedColorTheme): string {
     parts.push("custom styles");
   }
 
-  return parts.join(" · ");
+  return parts.join(", ");
 }
 
 /** The imported color themes, each with its colors and a Remove button. */

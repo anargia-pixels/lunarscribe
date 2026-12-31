@@ -1,6 +1,6 @@
 import { RefreshIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ConfirmationDialog } from "@lunarscribe/components/confirmation-dialog/confirmation-dialog";
+import { InlineConfirm } from "@lunarscribe/components/inline-confirm/inline-confirm";
 import { reportFileError } from "@lunarscribe/components/lib/file-feedback";
 import {
   SettingsBlock,
@@ -38,11 +38,7 @@ function getConnectionLabel(status: SyncStatus) {
     return "Sync is off";
   }
 
-  const providerLabel = `Connected to ${SYNC_PROVIDERS[status.provider]}`;
-
-  return status.account
-    ? `${providerLabel} · ${redactEmail(status.account)}`
-    : providerLabel;
+  return `Connected to ${SYNC_PROVIDERS[status.provider]}`;
 }
 
 /** Tell the user what the slow first connection is waiting on. */
@@ -72,12 +68,13 @@ function getConnectMessage(stage: ConnectStage, provider: SyncProvider) {
 
 /** When the last sync ran, and the error that stopped the last one. */
 function SyncStatusLine({ status }: { status: SyncStatus }) {
-  if (!status.lastSyncedAt && !status.error) {
+  if (!status.account && !status.lastSyncedAt && !status.error) {
     return null;
   }
 
   return (
     <span aria-live="polite" className="flex flex-col gap-0.5">
+      {status.account && <span>{redactEmail(status.account)}</span>}
       {status.lastSyncedAt && (
         <span>Last sync: {new Date(status.lastSyncedAt).toLocaleString()}</span>
       )}
@@ -232,9 +229,24 @@ export function SyncingPane() {
         )}
         <SettingsRow
           title={<span aria-live="polite">{getConnectionLabel(status)}</span>}
-          description={<SyncStatusLine status={status} />}
+          description={
+            isDisconnectConfirmOpen ? (
+              "Google removes Lunarscribe's access on every device signed in to this Google account. Each one has to sign in again. Your files stay on your devices and in Google Drive."
+            ) : (
+              <SyncStatusLine status={status} />
+            )
+          }
         >
-          {status.provider ? (
+          {isDisconnectConfirmOpen ? (
+            <InlineConfirm
+              confirmLabel="Disconnect everywhere"
+              onCancel={() => setDisconnectConfirmOpen(false)}
+              onConfirm={() => {
+                setDisconnectConfirmOpen(false);
+                void disconnect();
+              }}
+            />
+          ) : status.provider ? (
             <>
               {status.isSignInRequired && (
                 <Button
@@ -324,17 +336,6 @@ export function SyncingPane() {
           )}
         </SettingsBlock>
       </SettingsGroup>
-      <ConfirmationDialog
-        open={isDisconnectConfirmOpen}
-        onOpenChange={setDisconnectConfirmOpen}
-        title="Disconnect Google Drive?"
-        description="Google removes Lunarscribe's access on every device signed in to this Google account. Each one has to sign in again to keep syncing. Your files stay on your devices and in Google Drive."
-        confirmLabel="Disconnect everywhere"
-        onConfirm={() => {
-          setDisconnectConfirmOpen(false);
-          void disconnect();
-        }}
-      />
     </SettingsPane>
   );
 }

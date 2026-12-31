@@ -42,7 +42,7 @@ function getConnectionDetails(status: SyncStatus) {
 
   return [status.account && redactEmail(status.account), lastSync]
     .filter(Boolean)
-    .join(" · ");
+    .join("\n");
 }
 
 /**
@@ -82,7 +82,7 @@ function SectionHeader({
 }) {
   return (
     <View className="min-h-8 flex-row items-center justify-between px-1">
-      <Typography type="body-sm" color="muted" className="uppercase">
+      <Typography type="body-sm" color="muted" weight="medium">
         {title}
       </Typography>
       {action}

@@ -135,7 +135,6 @@ export function AboutPane() {
       </SettingsGroup>
       <SettingsGroup
         title="System"
-        description="Details to include when you report a problem."
         action={
           <div className="flex shrink-0 gap-1">
             <Button

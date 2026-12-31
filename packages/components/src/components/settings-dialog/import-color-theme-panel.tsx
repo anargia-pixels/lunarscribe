@@ -1,4 +1,4 @@
-import { CloudDownloadIcon, FileImportIcon } from "@hugeicons/core-free-icons";
+import { FileImportIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ImportedColorTheme } from "@lunarscribe/components/themes/imported-color-themes";
 import {
@@ -17,13 +17,6 @@ import {
 } from "@lunarscribe/components/themes/theme-files";
 import { Badge } from "@lunarscribe/components/ui/badge";
 import { Button } from "@lunarscribe/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@lunarscribe/components/ui/dialog";
 import {
   Empty,
   EmptyDescription,
@@ -223,7 +216,7 @@ function T3SkinsPanel({
       />
       <SearchResults state={state} retry={retry} emptyLabel="No skins found">
         {(skins) => (
-          <div className="grid grid-cols-2 gap-3 pr-3 pb-1">
+          <div className="grid gap-3 pr-3 pb-1 sm:grid-cols-2">
             {skins.map((skin) => {
               const isInstalled = importedIds.has(`t3-skins:${skin.slug}`);
 
@@ -250,7 +243,7 @@ function T3SkinsPanel({
                   </ItemContent>
                   <ItemActions>
                     <Button
-                      variant={isInstalled ? "outline" : "default"}
+                      variant="outline"
                       disabled={busyKey !== null}
                       onClick={() =>
                         void run(skin.slug, async () => [
@@ -328,15 +321,19 @@ function VsCodePanel({
                     <ItemContent>
                       <ItemTitle>{extension.displayName}</ItemTitle>
                       <ItemDescription>
-                        {extension.namespace} ·{" "}
+                        by {extension.namespace},{" "}
                         {downloadCount.format(extension.downloadCount)}{" "}
                         downloads
-                        {extension.description && ` · ${extension.description}`}
                       </ItemDescription>
+                      {extension.description && (
+                        <ItemDescription>
+                          {extension.description}
+                        </ItemDescription>
+                      )}
                     </ItemContent>
                     <ItemActions>
                       <Button
-                        variant={isInstalled ? "outline" : "default"}
+                        variant="outline"
                         disabled={busyKey !== null}
                         onClick={() =>
                           void run(key, () => loadOpenVsxColorThemes(extension))
@@ -446,54 +443,39 @@ function FilePanel({
  * Imports color themes from T3 Skins, from VS Code theme extensions on Open
  * VSX, or from a file. Imported color themes reach the app through `onImport`.
  */
-export function ImportColorThemeDialog({
-  open,
-  onOpenChange,
+export function ImportColorThemePanel({
   importedIds,
   onImport,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
   importedIds: ReadonlySet<string>;
   onImport: (themes: ImportedColorTheme[]) => void;
 }) {
   const [source, setSource] = useState<ImportSource>("t3-skins");
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-4/5 flex-col sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>Import color theme</DialogTitle>
-          <DialogDescription>
-            Install a skin from T3 Skins, a VS Code theme from Open VSX, or a
-            theme file.
-          </DialogDescription>
-        </DialogHeader>
-        <Tabs
-          value={source}
-          onValueChange={(next) => {
-            if (next === "t3-skins" || next === "vscode" || next === "file") {
-              setSource(next);
-            }
-          }}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          <TabsList>
-            <TabItem value="t3-skins" label="T3 Skins" />
-            <TabItem value="vscode" label="VS Code" icon={CloudDownloadIcon} />
-            <TabItem value="file" label="File" icon={FileImportIcon} />
-          </TabsList>
-          <TabPanel value="t3-skins" className="mt-3 min-h-0 flex-1">
-            <T3SkinsPanel importedIds={importedIds} onImport={onImport} />
-          </TabPanel>
-          <TabPanel value="vscode" className="mt-3 min-h-0 flex-1">
-            <VsCodePanel importedIds={importedIds} onImport={onImport} />
-          </TabPanel>
-          <TabPanel value="file" className="mt-3 min-h-0 flex-1">
-            <FilePanel onImport={onImport} />
-          </TabPanel>
-        </Tabs>
-      </DialogContent>
-    </Dialog>
+    <Tabs
+      value={source}
+      onValueChange={(next) => {
+        if (next === "t3-skins" || next === "vscode" || next === "file") {
+          setSource(next);
+        }
+      }}
+      className="flex h-96 min-h-0 flex-col"
+    >
+      <TabsList>
+        <TabItem value="t3-skins" label="T3 Skins" />
+        <TabItem value="vscode" label="VS Code" />
+        <TabItem value="file" label="File" />
+      </TabsList>
+      <TabPanel value="t3-skins" className="mt-3 min-h-0 flex-1">
+        <T3SkinsPanel importedIds={importedIds} onImport={onImport} />
+      </TabPanel>
+      <TabPanel value="vscode" className="mt-3 min-h-0 flex-1">
+        <VsCodePanel importedIds={importedIds} onImport={onImport} />
+      </TabPanel>
+      <TabPanel value="file" className="mt-3 min-h-0 flex-1">
+        <FilePanel onImport={onImport} />
+      </TabPanel>
+    </Tabs>
   );
 }

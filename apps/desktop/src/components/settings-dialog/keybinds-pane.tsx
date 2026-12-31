@@ -244,6 +244,8 @@ function KeybindRow({
       )}
       <Button
         variant={recorder.isRecording ? "outline" : "ghost"}
+        // The keys line up with the row's padding, not the button's.
+        className="-mr-2.5"
         aria-label={
           recorder.isRecording
             ? `${name}, recording`

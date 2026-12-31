@@ -722,7 +722,7 @@ export function AppSidebar() {
               ? `Create a folder inside “${baseNameOf(dialog.parent)}”.`
               : "Create a folder in lunarscribe."
           }
-          confirmLabel="Create"
+          confirmLabel="Create folder"
           onClose={() => setDialog(null)}
           onConfirm={(name) => createFolder(dialog.parent, name)}
         />
@@ -756,7 +756,6 @@ export function AppSidebar() {
         }))}
         onOpenExternalFile={(path) => openExternalFiles([path])}
         scopeDescription="Find up to 10 saved files in lunarscribe and external files by name. Toggle Content to search inside saved files."
-        scopeLabel="Up to 10 saved and external files"
       />
     </>
   );

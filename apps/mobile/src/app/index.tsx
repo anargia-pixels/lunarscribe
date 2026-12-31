@@ -410,7 +410,7 @@ export default function FilesScreen() {
               ? `Inside ${baseNameOf(dialog.parent)}`
               : "In lunarscribe"
           }
-          confirmLabel="Create"
+          confirmLabel="Create folder"
           onClose={() => setDialog(null)}
           onConfirm={async (name) => {
             await createFolder(dialog.parent, name);

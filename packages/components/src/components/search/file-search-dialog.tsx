@@ -193,7 +193,6 @@ export function FileSearchDialog({
   externalFiles,
   onOpenExternalFile,
   scopeDescription,
-  scopeLabel,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -208,7 +207,6 @@ export function FileSearchDialog({
   externalFiles: readonly ExternalSearchFile[];
   onOpenExternalFile: (key: string) => Promise<void>;
   scopeDescription: string;
-  scopeLabel: string;
 }) {
   const [query, setQuery] = useState("");
   const [isContentSearch, setIsContentSearch] = useState(false);
@@ -446,9 +444,12 @@ export function FileSearchDialog({
           </CommandList>
           <div className="text-muted-foreground flex shrink-0 items-center justify-between gap-2 px-3 py-2 text-xs">
             <span aria-live="polite">
-              {isSearching ? "Searching…" : scopeLabel}
+              {isSearching
+                ? "Searching…"
+                : matches.length === MAX_RESULTS &&
+                  `First ${MAX_RESULTS} matches`}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="ml-auto flex items-center gap-2 max-sm:hidden">
               <span className="flex items-center gap-1">
                 <KbdGroup>
                   <Kbd>↑</Kbd>

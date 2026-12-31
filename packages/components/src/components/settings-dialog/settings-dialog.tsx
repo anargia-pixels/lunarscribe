@@ -58,12 +58,12 @@ export function SettingsDialog({
     <Dialog>
       {children}
       <DialogContent
-        className="h-4/5 w-4/5 max-w-none sm:max-w-none"
+        className="h-4/5 w-11/12 max-w-none sm:max-w-none md:w-4/5"
         padded={false}
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">Settings</DialogTitle>
-        <SidebarProvider className="h-full min-h-0" data-nested-sidebar>
+        <SidebarProvider className="h-full min-h-0 min-w-0" data-nested-sidebar>
           <SettingsSidebar
             section={section}
             onSectionChange={setSection}
@@ -71,7 +71,7 @@ export function SettingsDialog({
             hasAbout={aboutPane !== undefined}
           />
           <div className="bg-background flex min-w-0 flex-1 flex-col">
-            <header className="flex h-12 shrink-0 items-center justify-between gap-4 px-4">
+            <header className="flex h-12 shrink-0 items-center justify-between gap-4 px-4 sm:pl-6">
               <Breadcrumb>
                 <BreadcrumbList>
                   <BreadcrumbItem>Settings</BreadcrumbItem>

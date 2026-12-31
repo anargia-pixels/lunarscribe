@@ -535,7 +535,7 @@ export function AppSidebar() {
                 ? `Create a folder inside “${baseNameOf(dialog.parent)}”.`
                 : "Create a folder for saved files."
             }
-            confirmLabel="Create"
+            confirmLabel="Create folder"
             onClose={() => setDialog(null)}
             onConfirm={(name) => createFolder(dialog.parent, name)}
           />
@@ -574,7 +574,6 @@ export function AppSidebar() {
         }))}
         onOpenExternalFile={openExternalFile}
         scopeDescription="Find up to 10 saved files in this browser and external files by name. Toggle Content to search inside saved files."
-        scopeLabel="Up to 10 saved and external files"
       />
     </>
   );

@@ -47,11 +47,7 @@ function getConnectionLabel(status: SyncStatus) {
     return "Sync is off";
   }
 
-  const providerLabel = `Connected to ${CLOUD_SYNC_PROVIDERS[status.provider]}`;
-
-  return status.account
-    ? `${providerLabel} · ${redactEmail(status.account)}`
-    : providerLabel;
+  return `Connected to ${CLOUD_SYNC_PROVIDERS[status.provider]}`;
 }
 
 /** Tell the user what the slow first connection is waiting on. */
@@ -72,12 +68,13 @@ function getConnectMessage(stage: ConnectStage, provider: CloudSyncProvider) {
 
 /** When the last sync ran, and the error that stopped the last one. */
 function SyncStatusLine({ status }: { status: SyncStatus }) {
-  if (!status.lastSyncedAt && !status.error) {
+  if (!status.account && !status.lastSyncedAt && !status.error) {
     return null;
   }
 
   return (
     <span aria-live="polite" className="flex flex-col gap-0.5">
+      {status.account && <span>{redactEmail(status.account)}</span>}
       {status.lastSyncedAt && (
         <span>Last sync: {new Date(status.lastSyncedAt).toLocaleString()}</span>
       )}

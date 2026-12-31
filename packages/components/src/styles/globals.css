@@ -57,6 +57,7 @@
   --sidebar-border: #dbd0ba;
   --sidebar-ring: #a67c52;
   --shadow-color: 28 13% 20%;
+  --dialog-shadow-color: var(--shadow-color);
   --shadow-opacity: 0.12;
   --shadow-opacity-strong: 0.3;
   /* Hover pill behind tabs. */
@@ -114,6 +115,7 @@
   --sidebar-border: #45475a;
   --sidebar-ring: #cba6f7;
   --shadow-color: 240 23% 9%;
+  --dialog-shadow-color: 0 0% 0%;
   --shadow-opacity: 0.4;
   --shadow-opacity-strong: 0.8;
   --hover: rgb(255 255 255 / 0.06);
@@ -202,6 +204,12 @@
     2px 8px 10px -1px hsl(var(--shadow-color) / var(--shadow-opacity));
   --shadow-2xl: 2px 3px 5px 0px
     hsl(var(--shadow-color) / var(--shadow-opacity-strong));
+  /* Wide, soft lift that separates a dialog from the page behind it. */
+  --shadow-dialog:
+    0 24px 56px -12px
+      hsl(var(--dialog-shadow-color) / var(--shadow-opacity-strong)),
+    0 8px 20px -6px
+      hsl(var(--dialog-shadow-color) / var(--shadow-opacity-strong));
 
   --tracking-normal: 0em;
   --spacing: 0.25rem;
